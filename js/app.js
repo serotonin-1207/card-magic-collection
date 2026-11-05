@@ -33,13 +33,24 @@
     }
     return t.deck === 'hwatu' ? 'H12G' : 'AS';
   };
+  // 목록 앞의 그림: 카드 마술은 카드, 소품 마술은 공연 끝의 강조된 소품
+  const LEAD_PROP = { coin: { p: 'coin' }, mind: { p: 'note', txt: '?' }, object: { p: 'cup' } };
+  const lead = (t) => {
+    if (!LEAD_PROP[deckOf(t)]) return miniCard(face(t), 'lead');
+    let it = LEAD_PROP[deckOf(t)];
+    for (let i = t.show.length - 1; i >= 0; i--) {
+      const hit = t.show[i].cards.find((c) => c.p && c.hl && c.p !== 'hand');
+      if (hit) { it = hit; break; }
+    }
+    return `<span class="mini lead pm pm-${it.p}" aria-hidden="true">${CardUI.propHTML(it)}</span>`;
+  };
   const levelText = ['', '쉬움', '보통', '어려움'];
   const levelPips = (n) => `<span class="pips" role="img" aria-label="난도 ${levelText[n]}">${[1, 2, 3].map((i) => pipSvg('S', i <= n ? 'on' : 'off')).join('')}</span>`;
   const timeText = (m) => (m >= 60 ? `연습 ${Math.round(m / 60)}시간` : `연습 ${m}분`);
 
   const trickRow = (t) => `
     <li><button class="row" data-go="t-${t.id}">
-      ${miniCard(face(t), 'lead')}
+      ${lead(t)}
       <span class="row-main">
         <span class="row-title">${esc(t.title)}${store.fav.includes(t.id) ? pipSvg('H', 'fav') : ''}</span>
         <span class="row-hook">${esc(t.hook)}</span>
@@ -52,10 +63,11 @@
   let route = 'home';
   const ui = { query: '', cat: '전체', deck: 'all' };
   const isHwatu = (t) => t.deck === 'hwatu';
+  const deckOf = (t) => t.deck || 'trump';
+  const DECK_LABEL = { trump: '트럼프', hwatu: '화투', coin: '동전', mind: '숫자·마음', object: '생활 도구' };
   const DECKS = [
     { key: 'all', label: '전체', match: () => true },
-    { key: 'trump', label: '트럼프', match: (t) => !isHwatu(t) },
-    { key: 'hwatu', label: '화투', match: isHwatu },
+    ...Object.keys(DECK_LABEL).map((key) => ({ key, label: DECK_LABEL[key], match: (t) => deckOf(t) === key })),
   ];
 
   function makeStage(host, tall = false) {
@@ -76,8 +88,8 @@
     const pick = todayTrick();
     main.innerHTML = `
       <header class="top">
-        <h1>카드 마술 모음</h1>
-        <p>트럼프 ${TRICKS.filter((t) => !isHwatu(t)).length}가지 · 화투 ${TRICKS.filter(isHwatu).length}가지 · 공연을 보고 비법까지 배웁니다</p>
+        <h1>마술 모음</h1>
+        <p>마술 ${TRICKS.length}가지 · 트럼프, 화투, 동전, 숫자, 생활 도구 · 공연을 보고 비법까지 배웁니다</p>
       </header>
       <section class="today" aria-label="오늘의 마술">
         <div id="hero" class="stage"></div>
@@ -91,7 +103,7 @@
         </div>
       </section>
       <div class="find">
-        <div class="decks" role="group" aria-label="카드 종류">
+        <div class="decks" role="group" aria-label="도구 종류">
           ${DECKS.map((d) => `<button data-deck="${d.key}" aria-pressed="${ui.deck === d.key}">${d.label} ${TRICKS.filter(d.match).length}</button>`).join('')}
         </div>
         <label class="search"><span class="sr">마술 검색</span>
@@ -114,7 +126,7 @@
       const q = ui.query.trim().toLowerCase();
       const inDeck = DECKS.find((d) => d.key === ui.deck).match;
       const hits = TRICKS.filter((t) => inDeck(t) && (ui.cat === '전체' || t.cats.includes(ui.cat))
-        && (!q || [t.title, t.en, t.hook, t.effect, ...t.cats, isHwatu(t) ? '화투' : '트럼프'].join(' ').toLowerCase().includes(q)));
+        && (!q || [t.title, t.en, t.hook, t.effect, ...t.cats, DECK_LABEL[deckOf(t)]].join(' ').toLowerCase().includes(q)));
       listEl.innerHTML = hits.length ? hits.map(trickRow).join('')
         : `<li class="empty">조건에 맞는 마술이 없습니다. 다른 말로 찾거나 분류를 전체로 바꿔 보세요.</li>`;
       main.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.cat === ui.cat));
@@ -193,7 +205,9 @@
     const paneLearn = () => {
       const s = t.steps[step];
       return `
-      <div class="legend">${miniCard('AS', 'xr')}<span>금색 점선 카드는 관객에게 뒷면으로 보입니다. 앞면은 마술사만 압니다.</span></div>
+      <div class="legend">${LEAD_PROP[deckOf(t)]
+        ? `<span class="mini lead pm pm-note" aria-hidden="true"><span class="note-in" style="outline:2px dashed var(--brass);outline-offset:2px">?</span></span><span>금색 점선으로 표시한 것은 관객에게 보이지 않거나 관객이 모르는 것입니다. 마술사만 압니다.</span>`
+        : `${miniCard('AS', 'xr')}<span>금색 점선 카드는 관객에게 뒷면으로 보입니다. 앞면은 마술사만 압니다.</span>`}</div>
       ${t.proto3d ? `<button class="btn wide" data-go="p3d-${t.proto3d}">손 안의 움직임을 3D로 보기</button>` : ''}
       <nav class="dots" aria-label="단계">${t.steps.map((_, i) => `<button data-step="${i}" aria-current="${i === step}">${i + 1}</button>`).join('')}</nav>
       <h2 class="step-title">${esc(s.t)}</h2>

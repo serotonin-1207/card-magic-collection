@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import '../js/logic.js';
 import '../js/tricks.js';
 import '../js/tricks-more.js';
+import '../js/tricks-more2.js';
 import '../js/tricks-hwatu.js';
+import '../js/tricks-hwatu2.js';
+import '../js/tricks-props.js';
+import '../js/kf.js';
+import '../js/tricks-kf1.js';
+import '../js/tricks-kf2.js';
+import '../js/tricks-kf3.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -283,6 +290,378 @@ check('오광의 선택: 어떤 순서로 골라도 끝에는 비광', () => {
   assert.ok(L.equivoqueAlwaysEnds(['H1G', 'H3G', 'H12G', 'H8G', 'H11G'], 'H12G'));
 });
 
+check('27장 원하는 자리: 1~27 어느 숫자든, 어느 카드든 그 자리에 도착', () => {
+  for (let t = 0; t < 300; t++) {
+    const start = L.shuffle(L.fullDeck(), rng).slice(0, 27);
+    for (let n = 1; n <= 27; n++) {
+      const pick = start[Math.floor(rng() * 27)];
+      let d = start;
+      L.gergonnePlaces(n).forEach((pl) => { d = L.gatherAt(d, L.columns21(d).findIndex((c) => c.includes(pick)), pl); });
+      assert.equal(d.indexOf(pick), n - 1);
+    }
+  }
+  assert.deepEqual(L.gergonnePlaces(20), [1, 0, 2]); // 설명의 예시: 가운데, 맨 위, 맨 아래
+  assert.deepEqual(L.gergonnePlaces(14), [1, 1, 1]);
+});
+
+check('10~19의 비밀: 10~19 모두 위에서 10번째 카드에 도착', () => {
+  for (let t = 0; t < 200; t++) {
+    const deck = L.shuffle(L.fullDeck(), rng);
+    for (let n = 10; n <= 19; n++) assert.equal(L.tenToNineteen(deck, n), deck[9]);
+  }
+});
+
+check('깊이 자르기: 더 깊이 자르기만 하면 언제나 처음 맨 위 카드', () => {
+  const deck = L.shuffle(L.fullDeck(), rng);
+  for (let a = 1; a < 51; a++) for (let b = a + 1; b <= 52; b++) assert.equal(L.cutDeeper(deck, a, b), deck[0]);
+});
+
+check('네 무늬 짝·사계절 짝: 몇 장을 내려놓고 어떻게 리플해도 네 장마다 네 가지', () => {
+  const four = TRICKS.find((x) => x.id === 'four-suits');
+  const suits = four.show[0].cards.map((c) => c.id).reverse();
+  const months = TRICKS.find((x) => x.id === 'hw-seasons').show[0].cards.map((c) => c.id).reverse();
+  for (const [deck, kind] of [[suits, L.suitOf], [months, L.monthOf]]) {
+    assert.equal(deck.length, 16);
+    assert.ok(L.groupsComplete(deck, 4, kind), '처음 배열');
+    for (let t = 0; t < 5000; t++) {
+      const k = 1 + Math.floor(rng() * 15);
+      assert.ok(L.groupsComplete(L.gilbreath(deck, k, rng), 4, kind), `k=${k}`);
+    }
+  }
+});
+
+check('이름·숫자 세기 배열: 화투 열두 달과 스페이드 A~K가 순서대로 나옴', () => {
+  const names = { 1: '송학', 2: '매조', 3: '벚꽃', 4: '흑싸리', 5: '난초', 6: '모란', 7: '홍싸리', 8: '공산', 9: '국화', 10: '단풍', 11: '오동', 12: '비' };
+  const hw = ['H1G', 'H2Y', 'H3G', 'H4Y', 'H5Y', 'H6Y', 'H7Y', 'H8G', 'H9Y', 'H10Y', 'H11G', 'H12G'].map((id) => [id, names[L.monthOf(id)].length]);
+  const sp = L.RANKS.map((r, i) => [`${r}S`, i + 1]);
+  for (const items of [hw, sp]) {
+    const stack = L.spellStack(items);
+    assert.equal(new Set(stack).size, items.length);
+    assert.deepEqual(L.spellDeal(stack, items.map((x) => x[1])).out, items.map((x) => x[0]));
+  }
+});
+
+check('두 더미의 균형: 같은 장수로 나누면 한쪽 빨강 수 = 다른 쪽 검정 수', () => {
+  for (let t = 0; t < 5000; t++) {
+    const deck = L.shuffle(L.fullDeck(), rng);
+    const a = deck.slice(0, 26), b = deck.slice(26);
+    assert.equal(L.redCount(a), L.blackCount(b));
+  }
+});
+
+check('비 네 장 모으기: 네 더미 크기 무관 맨 위가 12월 네 장', () => {
+  const rain = ['H12G', 'H12Y', 'H12T', 'H12P'];
+  for (let t = 0; t < 2000; t++) {
+    const rest = L.shuffle(L.hwatuDeck().filter((c) => !rain.includes(c)), rng);
+    const sizes = [0, 0, 0].map(() => 6 + Math.floor(rng() * 6));
+    const piles = [];
+    let i = 0;
+    sizes.forEach((n) => { piles.push(rest.slice(i, i + n)); i += n; });
+    piles.push([...rain, ...rest.slice(i)]);
+    assert.deepEqual(L.fourAces(piles).at(-1).piles.map((p) => p[0]).sort(), rain.slice().sort());
+  }
+});
+
+check('짝 맞히기: 주문 네 줄에서 어떤 두 줄을 골라도 짝이 하나로 정해짐', () => {
+  const letters = L.MUTUS.join('').split('');
+  L.MUTUS_LETTERS.forEach((c) => assert.equal(letters.filter((x) => x === c).length, 2, c));
+  for (let t = 0; t < 200; t++) {
+    const cards = L.shuffle(L.fullDeck(), rng).slice(0, 20);
+    const pairs = Array.from({ length: 10 }, (_, k) => [cards[2 * k], cards[2 * k + 1]]);
+    const grid = L.mutusLayout(pairs);
+    const rowOf = (id) => grid.findIndex((r) => r.includes(id));
+    pairs.forEach((pair) => {
+      const [r1, r2] = pair.map(rowOf).sort();
+      assert.deepEqual(L.mutusFind(grid, r1, r2).sort(), pair.slice().sort());
+    });
+  }
+});
+
+check('피와 끗의 균형: 화투 48장은 피 24장, 끗 24장이고 반으로 나누면 피 수 = 끗 수', () => {
+  const d = L.hwatuDeck();
+  assert.equal(d.filter(L.isPi).length, 24);
+  for (let t = 0; t < 3000; t++) {
+    const s = L.shuffle(d, rng);
+    const a = s.slice(0, 24), b = s.slice(24);
+    assert.equal(a.filter(L.isPi).length, b.filter((c) => !L.isPi(c)).length);
+  }
+});
+
+check('사라지는 카드·사라진 그림: 나중에 보여 주는 묶음에 처음 카드가 하나도 없음', () => {
+  for (const id of ['princess', 'hw-vanish']) {
+    const t = TRICKS.find((x) => x.id === id);
+    const first = t.show[0].cards.map((c) => c.id);
+    const last = t.show.at(-1).cards.map((c) => c.id);
+    assert.equal(first.length, 5);
+    assert.equal(last.length, 4);
+    assert.ok(last.every((c) => !first.includes(c)), id);
+  }
+});
+
+check('1089: 첫 자리와 끝 자리가 다른 세 자리 수는 모두 1089', () => {
+  let n = 0;
+  for (let x = 100; x <= 999; x++) {
+    const s = String(x);
+    if (s[0] === s[2]) continue;
+    assert.equal(L.trick1089(x).sum, 1089, String(x));
+    n++;
+  }
+  assert.equal(n, 810);
+  assert.deepEqual([L.trick1089(732).diff, L.trick1089(732).diffRev], [495, 594]);
+});
+
+check('생일 맞히기: 1월 1일~12월 31일 모두 (결과 − 165)가 달·날', () => {
+  for (let m = 1; m <= 12; m++) for (let d = 1; d <= 31; d++) {
+    const v = L.birthdayCode(m, d) - 165;
+    assert.equal(Math.floor(v / 100), m);
+    assert.equal(v % 100, d);
+  }
+});
+
+check('답은 언제나 5: 0~1000 어떤 수든 5, 더하는 수의 절반이 답', () => {
+  for (let x = 0; x <= 1000; x++) for (const k of [10, 16, 24]) assert.equal((x * 2 + k) / 2 - x, k / 2);
+});
+
+check('지운 숫자: 섞은 수의 차에서 0이 아닌 숫자 하나를 숨기면 언제나 맞힘', () => {
+  for (let t = 0; t < 20000; t++) {
+    const digits = Array.from({ length: 3 + Math.floor(rng() * 4) }, () => Math.floor(rng() * 10));
+    const a = Number(digits.join(''));
+    const b = Number(L.shuffle(digits, rng).join(''));
+    const diff = String(Math.abs(a - b)).split('').map(Number);
+    const at = diff.findIndex((v) => v !== 0);
+    if (at < 0) continue;
+    const rest = diff.filter((_, i) => i !== at);
+    assert.equal(L.missingDigit(rest), diff[at], `${a} ${b}`);
+  }
+});
+
+check('달력 아홉 칸: 어느 3×3이든 합 = 가운데 × 9', () => {
+  for (let tl = 1; tl <= 15; tl++) {
+    const block = [0, 1, 2, 7, 8, 9, 14, 15, 16].map((k) => tl + k);
+    assert.equal(block.reduce((s, v) => s + v, 0), (tl + 8) * 9);
+  }
+});
+
+check('즉석 마방진: 34~200 모든 수에서 가로·세로·대각선·귀퉁이·2×2가 같은 합, 숫자 중복 없음', () => {
+  for (let N = 34; N <= 200; N++) {
+    const q = L.magicSquare(N);
+    const sum = (cells) => cells.reduce((s, [r, c]) => s + q[r][c], 0);
+    const lines = [];
+    for (let i = 0; i < 4; i++) {
+      lines.push([0, 1, 2, 3].map((c) => [i, c]), [0, 1, 2, 3].map((r) => [r, i]));
+    }
+    lines.push([[0, 0], [1, 1], [2, 2], [3, 3]], [[0, 3], [1, 2], [2, 1], [3, 0]], [[0, 0], [0, 3], [3, 0], [3, 3]], [[1, 1], [1, 2], [2, 1], [2, 2]]);
+    [[0, 0], [0, 2], [2, 0], [2, 2]].forEach(([r, c]) => lines.push([[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]]));
+    lines.forEach((cells) => assert.equal(sum(cells), N, `N=${N}`));
+    assert.equal(new Set(q.flat()).size, 16, `N=${N} 중복`);
+  }
+});
+
+check('나이 카드: 1~63 모두 고른 카드의 첫 숫자 합이 그 수', () => {
+  const cards = L.ageCards();
+  for (let n = 1; n <= 63; n++) assert.equal(cards.filter((c) => c.includes(n)).reduce((s, c) => s + c[0], 0), n);
+});
+
+check('주사위: 탑의 숨은 다섯 면 = 21 − 맨 위, 세 개 합계 = 보이는 윗면 + 7', () => {
+  const roll = () => 1 + Math.floor(rng() * 6);
+  for (let t = 0; t < 5000; t++) {
+    const tops = [roll(), roll(), roll()];
+    const hidden = (7 - tops[0]) + tops[1] + (7 - tops[1]) + tops[2] + (7 - tops[2]);
+    assert.equal(hidden, L.diceHiddenSum(tops[0]));
+    const pick = Math.floor(rng() * 3);
+    const again = roll();
+    const total = tops[0] + tops[1] + tops[2] + (7 - tops[pick]) + again;
+    const now = tops.slice();
+    now[pick] = again;
+    assert.equal(total, now[0] + now[1] + now[2] + 7);
+  }
+});
+
+check('덮은 동전: 몇 번을 어떻게 뒤집고 어느 것을 덮어도 맞힘', () => {
+  for (let t = 0; t < 20000; t++) {
+    const n = 5 + Math.floor(rng() * 6);
+    let coins = Array.from({ length: n }, () => rng() < 0.5);
+    const startHeads = coins.filter(Boolean).length;
+    const flips = Math.floor(rng() * 20);
+    for (let k = 0; k < flips; k++) { const i = Math.floor(rng() * n); coins[i] = !coins[i]; }
+    const c = Math.floor(rng() * n);
+    const visible = coins.filter((v, i) => v && i !== c).length;
+    assert.equal(L.coveredIsHeads(startHeads, flips, visible), coins[c]);
+  }
+});
+
+check('눈 감고 동전 나누기: 앞면 수만큼 아무거나 옮겨 뒤집으면 두 무더기 앞면 수가 같음', () => {
+  for (let t = 0; t < 20000; t++) {
+    const coins = Array.from({ length: 4 + Math.floor(rng() * 12) }, () => rng() < 0.5);
+    const h = coins.filter(Boolean).length;
+    const mixed = L.shuffle(coins, rng);
+    const A = mixed.slice(0, h).map((v) => !v);
+    const B = mixed.slice(h);
+    assert.equal(A.filter(Boolean).length, B.filter(Boolean).length);
+  }
+});
+
+check('세 컵 뒤집기: 마술사 배치는 세 번에 성공, 관객 배치는 몇 번을 해도 실패', () => {
+  assert.ok(L.cupsSolution([false, true, false], 3));
+  for (let m = 1; m <= 9; m++) assert.equal(L.cupsSolution([true, false, true], m), null);
+});
+
+check('소품 마술: 소품 종류가 무대에서 그릴 수 있는 것만 쓰임', () => {
+  const kinds = new Set(['coin', 'die', 'cup', 'ball', 'band', 'note', 'hand', 'pencil', 'clip', 'bill', 'rope', 'cloth']);
+  const props = TRICKS.filter((t) => ['coin', 'mind', 'object'].includes(t.deck));
+  assert.ok(props.length >= 18);
+  for (const t of props) {
+    [...t.show, ...t.steps.flatMap((s) => s.frames)].forEach((f) => f.cards.forEach((c) => assert.ok(!c.p || kinds.has(c.p), `${t.id} ${c.p}`)));
+  }
+});
+
+check('나머지로 숫자 맞히기: 1~105 모두 3·5·7의 나머지로 되찾음', () => {
+  for (let n = 1; n <= 105; n++) assert.equal(L.crt357(n % 3, n % 5, n % 7), n);
+});
+
+check('좋아하는 숫자·37·두 번 쓴 숫자·142857: 모든 경우 성립', () => {
+  for (let d = 1; d <= 9; d++) assert.equal(String(12345679 * 9 * d), String(d).repeat(9));
+  for (let a = 1; a <= 9; a++) assert.equal((111 * a) / (3 * a), 37);
+  for (let x = 100; x <= 999; x++) {
+    const six = Number(`${x}${x}`);
+    assert.ok(six % 7 === 0 && (six / 7) % 11 === 0 && (six / 77) % 13 === 0);
+    assert.equal(six / 1001, x);
+  }
+  const rot = (s, k) => s.slice(k) + s.slice(0, k);
+  const rots = [0, 1, 2, 3, 4, 5].map((k) => rot('142857', k));
+  for (let n = 1; n <= 6; n++) assert.ok(rots.includes(String(142857 * n)), `×${n}`);
+});
+
+check('6174: 네 숫자가 다 같지 않은 네 자리 수(0 포함)는 모두 7번 안에 도착', () => {
+  for (let n = 0; n <= 9999; n++) {
+    const s = String(n).padStart(4, '0');
+    if (new Set(s).size === 1) continue;
+    const k = L.kaprekar(n);
+    assert.equal(k.end, 6174, s);
+    assert.ok(k.steps.length <= 7, s);
+  }
+});
+
+check('홀짝 두 번: 1~2000 어떤 수든 맞힘', () => {
+  for (let n = 1; n <= 2000; n++) assert.equal(L.bachet(n).guess, n);
+});
+
+check('21을 말하면 진다: 마술사가 4의 배수로 끝내면 관객이 어떻게 해도 21을 말함', () => {
+  // 관객이 먼저, 매번 1~3개. 마술사는 4의 배수까지 채운다. 모든 수를 따져 본다.
+  const walk = (at) => {
+    if (at >= 21) return false;
+    for (let k = 1; k <= 3; k++) {
+      const after = at + k;
+      if (after >= 21) continue; // 관객이 21에 닿으면 관객이 짐 (마술사 승)
+      const mine = Math.ceil(after / 4) * 4;
+      if (mine - after < 1 || mine - after > 3 || mine >= 21) return true; // 마술사가 4의 배수를 못 맞춤
+      if (walk(mine)) return true;
+    }
+    return false;
+  };
+  assert.equal(walk(0), false);
+});
+
+check('아무 숫자 자리의 카드: n장을 내려놓아 다시 올리면 맨 위 카드는 n번째', () => {
+  for (let n = 1; n <= 30; n++) {
+    const deck = L.shuffle(L.fullDeck(), rng);
+    assert.equal(L.dealBack(deck, n)[n - 1], deck[0]);
+  }
+});
+
+check('세 더미의 합: 어떤 순서든 트럼프는 33번째, 화투는 39번째 카드', () => {
+  const trumpVal = (id) => Math.min(10, L.rankIndex(id) + 1);
+  for (let t = 0; t < 5000; t++) {
+    const d = L.shuffle(L.fullDeck(), rng);
+    assert.equal(L.threePileSum(d, trumpVal, 10).card, d[32]);
+    const h = L.shuffle(L.hwatuDeck(), rng);
+    assert.equal(L.threePileSum(h, L.monthOf, 12).card, h[38]);
+  }
+});
+
+check('계산으로 카드 맞히기: 모든 카드·화투에서 (결과 − 25)가 값과 무늬', () => {
+  for (let v = 1; v <= 13; v++) for (let s = 1; s <= 4; s++) {
+    const r = L.cardCode(v, s) - 25;
+    assert.equal(Math.floor(r / 10), v);
+    assert.equal(r % 10, s);
+  }
+});
+
+check('키프레임 마술: 2D와 3D가 같은 물건을 쓰고, 단계마다 3D 장면이 있음', () => {
+  const kfs = TRICKS.filter((t) => t.kf);
+  assert.ok(kfs.length >= 22);
+  kfs.forEach((t) => {
+    assert.equal(t.proto3d, `kf-${t.id}`);
+    assert.equal(t.kf.steps.length, t.steps.reduce((s, x) => s + x.frames.length, 0));
+  });
+});
+
+check('열 개의 합: 어떤 두 수로 시작해도 합 = 7번째 × 11', () => {
+  for (let a = 0; a <= 60; a++) for (let b = 0; b <= 60; b++) {
+    const f = L.fibo10(a, b);
+    assert.equal(f.sum, f.seq[6] * 11);
+  }
+});
+
+check('미리 적어 둔 덧셈 답: 어떤 네 자리 수들이든 합 = 첫 수 + 19998', () => {
+  for (let t = 0; t < 20000; t++) {
+    const [a, b, c] = [0, 0, 0].map(() => 1000 + Math.floor(rng() * 9000));
+    assert.equal(a + b + (9999 - b) + c + (9999 - c), L.lightningSum(a));
+  }
+});
+
+check('날짜만 들으면 요일: 2026년 365일 모두 실제 달력과 같음', () => {
+  for (let m = 1; m <= 12; m++) {
+    const days = new Date(2026, m, 0).getDate();
+    for (let d = 1; d <= days; d++) assert.equal(L.weekdayOf(2026, m, d), new Date(2026, m - 1, d).getDay(), `${m}/${d}`);
+  }
+});
+
+check('5로 끝나는 수의 제곱·세제곱근: 모든 경우 성립', () => {
+  for (let n = 5; n <= 995; n += 10) assert.equal(L.square5(n), n * n);
+  const tail = { 0: 0, 1: 1, 2: 8, 3: 7, 4: 4, 5: 5, 6: 6, 7: 3, 8: 2, 9: 9 };
+  for (let n = 10; n <= 99; n++) {
+    const c = n ** 3;
+    const head = [1, 8, 27, 64, 125, 216, 343, 512, 729].filter((k) => k <= Math.floor(c / 1000)).length;
+    assert.equal(head * 10 + tail[c % 10], n);
+  }
+});
+
+check('네 장씩 같은 달: 어디서 컷해도 열두 더미가 모두 한 달', () => {
+  for (let at = 0; at < 48; at++) {
+    L.twelvePiles(L.cut(L.cycleDeck(), at)).forEach((p) => assert.equal(new Set(p.map(L.monthOf)).size, 1));
+  }
+});
+
+check('지폐 뒤집기: 가로축·세로축으로 한 번씩 뒤집으면 앞면 그대로 위아래만 바뀜', () => {
+  // 지폐 위의 점 (x, y)와 앞뒤를 따라간다
+  const flipH = ([x, y, f]) => [x, -y, !f]; // 가로축(위아래) 뒤집기
+  const flipV = ([x, y, f]) => [-x, y, !f]; // 세로축(좌우) 뒤집기
+  const p = [0.3, 0.2, true];
+  const q = flipH(flipV(p));
+  assert.deepEqual(q, [-0.3, -0.2, true]);
+});
+
+check('주사위 세 개 숫자·홀수를 쥔 손: 모든 경우 성립', () => {
+  for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) for (let c = 1; c <= 6; c++) assert.equal(L.threeDice(a, b, c) - 250, a * 100 + b * 10 + c);
+  for (let x = 0; x <= 30; x++) for (let y = 0; y <= 30; y++) {
+    if ((x + y) % 2 === 0) continue; // 한 손은 짝수, 한 손은 홀수
+    assert.equal(L.oddHand(x, y), y % 2 === 1 ? 'R' : 'L');
+  }
+});
+
+check('15 만들기: 합이 15인 세 수 조합 8개가 마방진의 8줄과 정확히 같음', () => {
+  const sq = L.LO_SHU;
+  const lines = [...sq, ...[0, 1, 2].map((c) => sq.map((r) => r[c])), [sq[0][0], sq[1][1], sq[2][2]], [sq[0][2], sq[1][1], sq[2][0]]].map((l) => l.slice().sort().join());
+  const triples = [];
+  for (let a = 1; a <= 9; a++) for (let b = a + 1; b <= 9; b++) for (let c = b + 1; c <= 9; c++) if (a + b + c === 15) triples.push([a, b, c].join());
+  assert.deepEqual(triples.slice().sort(), lines.slice().sort());
+});
+
+check('모두의 답은 같은 해: 생일 지난 나이 + 태어난 해 = 올해', () => {
+  for (let y = 1930; y <= 2025; y++) assert.equal(y + (2026 - y), 2026);
+});
+
 const P3D = await import('../src/proto3d.js');
 const where = (s) => {
   const ids = [...Object.values(s.piles).flat(), ...Object.keys(s.free)];
@@ -293,12 +672,23 @@ check('3D 보기: 모든 장면이 끝 상태 조건을 만족하고 카드가 �
   const linked = new Set(TRICKS.filter((t) => t.proto3d).map((t) => t.proto3d));
   assert.deepEqual([...linked].sort(), Object.keys(P3D.SCENARIOS).sort(), '마술과 3D 장면 연결');
   for (const key of Object.keys(P3D.SCENARIOS)) {
-    const total = Object.values(P3D.SCENARIOS[key].start()).flat().length;
+    const sc0 = P3D.SCENARIOS[key];
+    const total = Object.values(sc0.start()).flat().length + Object.keys(sc0.startFree ? sc0.startFree() : {}).length;
     for (const { ev, state } of P3D.run(key)) {
       const w = where(state);
       assert.ok(w.unique && w.ids.length === total, `${key} ${ev.type} 뒤 카드 위치 중복·누락`);
     }
     assert.ok(P3D.simulate(key).ok, `${key} 끝 상태`);
+  }
+});
+
+check('3D 보기: 모든 마술에 3D 장면이 있고, 소품 장면은 소품 종류가 올바름', () => {
+  const missing = TRICKS.filter((t) => !t.proto3d).map((t) => t.id);
+  assert.deepEqual(missing, []);
+  const kinds = new Set(['coin', 'die', 'cup', 'ball', 'band', 'note', 'hand', 'pencil', 'clip', 'bill', 'rope', 'cloth']);
+  for (const key of Object.keys(P3D.SCENARIOS)) {
+    const sc = P3D.SCENARIOS[key];
+    if (sc.props) Object.entries(sc.props()).forEach(([id, p]) => assert.ok(kinds.has(p.kind), `${key} ${id} ${p.kind}`));
   }
 });
 

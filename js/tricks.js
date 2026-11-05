@@ -575,6 +575,7 @@
 
     TRICKS.push({
       id: 'kruskal',
+      proto3d: 'kruskal3d',
       title: '길이 합쳐지는 카운트',
       en: 'Kruskal Count',
       cats: ['셀프워킹', '수학 원리'],
@@ -663,6 +664,7 @@
     const down = (mark) => trio().map((c) => (mark && mark[c.id] ? { ...c, ...mark[c.id] } : c));
     TRICKS.push({
       id: 'magicians-choice',
+      proto3d: 'magchoice',
       title: '마술사의 선택',
       en: "Magician's Choice",
       cats: ['심리', '셀프워킹'],
@@ -754,6 +756,7 @@
     const rowAt = (list, o = up) => row(list, 14, 54, 24, o);
     TRICKS.push({
       id: 'five-card-code',
+      proto3d: 'fivecard',
       title: '다섯 장의 암호',
       en: 'Fitch Cheney Five-Card Trick',
       cats: ['수학 원리', '2인 마술'],
@@ -794,6 +797,6 @@
   })();
 
   globalThis.TRICKS = TRICKS;
-  globalThis.CATEGORIES = ['셀프워킹', '수학 원리', '손기술', '심리', '2인 마술'];
+  globalThis.CATEGORIES = ['셀프워킹', '수학 원리', '손기술', '심리', '착시', '2인 마술'];
   globalThis.TrickKit = { F, C, T, D, DT, pile, row, fan, ids, fast, xr, up, hl };
 })();

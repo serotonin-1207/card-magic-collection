@@ -83,6 +83,60 @@
     return `<span class="mini ${c && c.red ? 'red' : ''} ${cls}" aria-label="${cardName(id)}"><b>${c ? c.rank : ''}</b>${c ? pipSvg(c.suit) : ''}</span>`;
   }
 
+  // ── 소품 ── 카드 대신 동전, 주사위, 컵 같은 물건을 그린다. 크기는 카드 너비(cw)의 배수.
+  const PROP_SIZE = {
+    coin: [0.56, 0.56], die: [0.5, 0.5], cup: [0.82, 0.96], ball: [0.26, 0.26], band: [0.95, 0.5],
+    note: [1.7, 1.0], hand: [1.25, 1.45], pencil: [2.4, 0.2], clip: [0.24, 0.6], bill: [2.3, 1.05], rope: [3, 0.3], cloth: [1.6, 1.6],
+  };
+  const PIP_AT = { 1: [[20, 20]], 2: [[11, 11], [29, 29]], 3: [[11, 11], [20, 20], [29, 29]], 4: [[11, 11], [29, 11], [11, 29], [29, 29]], 5: [[11, 11], [29, 11], [20, 20], [11, 29], [29, 29]], 6: [[11, 10], [29, 10], [11, 20], [29, 20], [11, 30], [29, 30]] };
+  const escTxt = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function propHTML(it) {
+    const svg = (vb, body) => `<svg viewBox="${vb}" preserveAspectRatio="none" aria-hidden="true">${body}</svg>`;
+    switch (it.p) {
+      case 'coin': {
+        const fill = it.gold ? '#d8b25a' : '#d6d2c8';
+        const rim = it.gold ? '#9c7a2c' : '#8f8a80';
+        const face = it.side === 't'
+          ? `<text x="20" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="${rim}">${it.gold ? '500' : '100'}</text>`
+          : `<circle cx="20" cy="16" r="5" fill="${rim}"/><path d="M11 30 Q20 19 29 30 Z" fill="${rim}"/>`;
+        return svg('0 0 40 40', `<circle cx="20" cy="20" r="19" fill="${fill}" stroke="${rim}" stroke-width="2"/><circle cx="20" cy="20" r="15.5" fill="none" stroke="${rim}" stroke-width="0.8" stroke-dasharray="1.5 1.5"/>${face}`);
+      }
+      case 'die':
+        return svg('0 0 40 40', `<rect x="1" y="1" width="38" height="38" rx="7" fill="#fbf8f1" stroke="#9a8f7e" stroke-width="1.5"/>${(PIP_AT[it.v] || []).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.6" fill="${it.v === 1 ? '#c8263a' : '#2b2320'}"/>`).join('')}`);
+      case 'cup':
+        return svg('0 0 40 48', it.down === false
+          ? `<path d="M3 4 H37 L31 46 H9 Z" fill="#b8322a"/><ellipse cx="20" cy="4" rx="17" ry="3" fill="#6e1712"/><path d="M8 18 H32" stroke="#e0a81c" stroke-width="2"/>`
+          : `<path d="M9 2 H31 L37 44 H3 Z" fill="#b8322a"/><ellipse cx="20" cy="44" rx="17" ry="3" fill="#8e221b"/><path d="M8 30 H32" stroke="#e0a81c" stroke-width="2"/>`);
+      case 'ball':
+        return svg('0 0 20 20', `<circle cx="10" cy="10" r="9" fill="${it.color || '#d23a2e'}"/><circle cx="7" cy="7" r="2.6" fill="rgba(255,255,255,0.45)"/>`);
+      case 'band':
+        return svg('0 0 60 30', `<ellipse cx="30" cy="15" rx="27" ry="12" fill="none" stroke="${it.color || '#e8892b'}" stroke-width="3.2"/>`);
+      case 'note':
+        return `<div class="note-in${it.big ? ' big' : ''}">${escTxt(it.txt || '').replace(/\n/g, '<br>')}</div>`;
+      case 'hand': {
+        const flip = it.side === 'L' ? ' transform="translate(60 0) scale(-1 1)"' : '';
+        const body = it.closed
+          ? '<rect x="12" y="20" width="36" height="34" rx="12" fill="#e5b48a"/><path d="M14 30 H44 M14 38 H44 M14 46 H42" stroke="#b9845c" stroke-width="1.6"/><rect x="4" y="30" width="14" height="10" rx="5" fill="#d9a77c"/><rect x="18" y="52" width="24" height="16" rx="4" fill="#e5b48a"/>'
+          : '<rect x="12" y="28" width="36" height="30" rx="10" fill="#e5b48a"/><rect x="13" y="6" width="7.5" height="28" rx="3.7" fill="#e5b48a"/><rect x="22" y="2" width="7.5" height="30" rx="3.7" fill="#e5b48a"/><rect x="31" y="4" width="7.5" height="28" rx="3.7" fill="#e5b48a"/><rect x="40" y="10" width="7" height="24" rx="3.5" fill="#e5b48a"/><rect x="0" y="32" width="18" height="9" rx="4.5" fill="#d9a77c" transform="rotate(-28 9 36)"/><rect x="18" y="56" width="24" height="12" rx="4" fill="#e5b48a"/>';
+        return svg('0 0 60 70', `<g${flip}>${body}</g>`);
+      }
+      case 'pencil':
+        return svg('0 0 120 10', '<rect x="10" y="0.5" width="100" height="9" fill="#f2c230"/><rect x="104" y="0.5" width="14" height="9" rx="2" fill="#e58a9a"/><rect x="100" y="0.5" width="5" height="9" fill="#b7b2a8"/><path d="M10 0.5 L0 5 L10 9.5 Z" fill="#e9cfa3"/><path d="M0 5 L3.4 3.5 V6.5 Z" fill="#2b2320"/>');
+      case 'clip':
+        return svg('0 0 12 30', '<path d="M3 26 V6 A3 3 0 0 1 9 6 V22 A1.6 1.6 0 0 1 5.8 22 V9" fill="none" stroke="#c9ccd2" stroke-width="1.6" stroke-linecap="round"/>');
+      case 'rope':
+        return svg('0 0 100 10', `<path d="M3 5 Q25 2 50 5 T97 5" fill="none" stroke="#d9c49a" stroke-width="5" stroke-linecap="round"/><path d="M3 5 Q25 2 50 5 T97 5" fill="none" stroke="#b39a6a" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 3"/>`);
+      case 'cloth':
+        return svg('0 0 40 40', `<rect x="1" y="1" width="38" height="38" rx="3" fill="${it.color || '#2f6fa8'}"/><path d="M1 13 H39 M1 27 H39 M13 1 V39 M27 1 V39" stroke="rgba(255,255,255,0.35)" stroke-width="1.6"/><rect x="1" y="1" width="38" height="38" rx="3" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="1.2"/>`);
+      case 'bill':
+        return svg('0 0 92 42', '<rect x="1" y="1" width="90" height="40" rx="2" fill="#9fc3d8" stroke="#5f8aa3" stroke-width="1.2"/><circle cx="66" cy="21" r="11" fill="#c6dde9"/><text x="22" y="26" text-anchor="middle" font-size="11" font-weight="700" fill="#2f5a73">1000</text>');
+      default:
+        return '';
+    }
+  }
+  // 소품의 모양이 바뀌었는지 비교할 값
+  const propKey = (it) => [it.p, it.side, it.v, it.down, it.txt, it.closed, it.gold, it.color, it.big].join('|');
+
   class Stage {
     constructor(el) {
       this.el = el;
@@ -105,6 +159,12 @@
 
     make(item) {
       const n = document.createElement('div');
+      if (item.p) {
+        n.className = `pc prop prop-${item.p}`;
+        n.dataset.id = item.id;
+        this.el.insertBefore(n, this.labelLayer);
+        return n;
+      }
       const c = parse(item.id);
       n.className = `pc ${c && c.red ? 'red' : ''}`;
       n.dataset.id = item.id;
@@ -136,8 +196,32 @@
         }
         n.classList.remove('gone');
         const s = item.s || 1;
-        const px = (item.x / 100) * W - cw / 2;
-        const py = (item.y / 100) * H - (cw * 1.4) / 2;
+        let w = cw, h = cw * 1.4;
+        if (item.p) {
+          const [pw, ph] = PROP_SIZE[item.p] || [1, 1];
+          w = cw * pw;
+          h = cw * ph;
+          // 키프레임 마술은 무대 너비·높이에 대한 비율(%)로 크기를 정한다
+          if (item.pwp) w = (W * item.pwp) / 100;
+          if (item.php) h = (H * item.php) / 100;
+          n.style.width = `${w.toFixed(1)}px`;
+          n.style.height = `${h.toFixed(1)}px`;
+          const key = propKey(item);
+          if (n.dataset.key !== key) {
+            n.dataset.key = key;
+            n.innerHTML = propHTML(item);
+          }
+          // 크기를 정한 메모지는 글이 넘치지 않게 글자 크기를 줄인다 (한글은 1em, 숫자·기호는 0.6em 정도로 어림)
+          if (item.p === 'note' && item.pwp) {
+            const lines = String(item.txt || '').split('\n');
+            const em = Math.max(1, ...lines.map((l) => [...l].reduce((s, ch) => s + (/[\u0000-ÿ×÷−]/.test(ch) ? 0.6 : 1), 0)));
+            const fs = Math.min(cw * 0.22, (w * 0.9) / em, (h * 0.72) / (lines.length * 1.25));
+            const inner = n.firstElementChild;
+            if (inner) inner.style.fontSize = `${fs.toFixed(1)}px`;
+          }
+        }
+        const px = (item.x / 100) * W - w / 2;
+        const py = (item.y / 100) * H - h / 2;
         const tf = `translate3d(${px.toFixed(1)}px,${py.toFixed(1)}px,0) rotate(${item.r || 0}deg) scale(${s})`;
         n.style.zIndex = 10 + i;
         n.classList.toggle('up', !!(item.up || item.xr));
@@ -262,5 +346,5 @@
     }
   }
 
-  globalThis.CardUI = { Stage, Player, miniCard, cardName, pipSvg, parse, PIPS, hwatuArt };
+  globalThis.CardUI = { Stage, Player, miniCard, cardName, pipSvg, parse, PIPS, hwatuArt, propHTML, PROP_SIZE };
 })();

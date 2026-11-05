@@ -10,9 +10,9 @@ if (!out) throw new Error('출력 경로를 지정하세요');
 
 const html = read('index.html');
 const body = /<div id="app">[\s\S]*?<\/nav>\s*<\/div>/.exec(html)[0];
-const scripts = ['js/logic.js', 'js/tricks.js', 'js/tricks-more.js', 'js/tricks-hwatu.js', 'js/stage.js', 'js/app.js'].map(read).join('\n');
+const scripts = ['js/logic.js', 'js/tricks.js', 'js/tricks-more.js', 'js/tricks-more2.js', 'js/tricks-hwatu.js', 'js/tricks-hwatu2.js', 'js/tricks-props.js', 'js/kf.js', 'js/tricks-kf1.js', 'js/tricks-kf2.js', 'js/tricks-kf3.js', 'js/stage.js', 'js/app.js'].map(read).join('\n');
 
-writeFileSync(out, `<title>카드 마술 모음</title>
+writeFileSync(out, `<title>마술 모음</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
 <style>

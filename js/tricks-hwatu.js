@@ -20,6 +20,7 @@
     const sample = 7; // 1 + 2 + 4
     add({
       id: 'hw-think-month',
+      proto3d: 'hwthinkmonth',
       title: '생각한 달 맞히기',
       en: 'Binary Month Reading',
       cats: ['셀프워킹', '수학 원리'],
@@ -340,6 +341,7 @@
     const out = (id, i) => C(id, 10 + i * 14, 90, { s: 0.5 });
     add({
       id: 'hw-five-gwang',
+      proto3d: 'hwfivegwang',
       title: '오광의 선택',
       en: "Five Brights Magician's Choice",
       cats: ['심리'],

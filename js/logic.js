@@ -278,7 +278,225 @@
     });
   }
 
+  // ── 이름을 부르면 나오는 패 (스펠링 배열) ─────
+  // items: [카드, 셀 수] 목록. 셀 수만큼 맨 위 카드를 한 장씩 맨 아래로 보낸 뒤 맨 위 카드를 뒤집으면
+  // 그 카드가 나오도록 쌓는 순서를 거꾸로 계산한다.
+  function spellStack(items) {
+    const slots = items.map((_, i) => i);
+    const stack = new Array(items.length);
+    items.forEach(([id, count]) => {
+      for (let k = 0; k < count; k++) slots.push(slots.shift());
+      stack[slots.shift()] = id;
+    });
+    return stack;
+  }
+  // 쌓은 순서대로 실제로 해 보고 나온 카드 목록과 단계별 상태를 돌려준다.
+  function spellDeal(stack, counts) {
+    const hand = stack.slice();
+    const out = [];
+    const snaps = [];
+    counts.forEach((count) => {
+      for (let k = 0; k < count; k++) hand.push(hand.shift());
+      out.push(hand.shift());
+      snaps.push({ hand: hand.slice(), out: out.slice() });
+    });
+    return { out, snaps };
+  }
+
+  // ── 27장 원하는 자리 (제르곤 원리) ───────────
+  // 세 열로 돌려 놓고, 고른 열을 place(0 맨 위, 1 가운데, 2 맨 아래) 자리에 넣어 모은다.
+  function gatherAt(deck, chosen, place) {
+    const cols = columns21(deck);
+    const others = [0, 1, 2].filter((i) => i !== chosen);
+    const order = others.slice();
+    order.splice(place, 0, chosen);
+    return order.flatMap((i) => cols[i]);
+  }
+  // 원하는 자리 n(1~27)을 만드는 세 번의 자리: n−1을 3진법으로 쓴 각 자리(첫 번째가 일의 자리)
+  const gergonnePlaces = (n) => [0, 1, 2].map((k) => Math.floor((n - 1) / 3 ** k) % 3);
+
+  // ── 10~19의 비밀 ─────────────────────────────
+  // n장(10~19)을 한 장씩 내려놓고, 두 자릿수의 합만큼 그 더미에서 다시 센다. 마지막 장을 돌려준다.
+  function tenToNineteen(deck, n) {
+    const dealt = deck.slice(0, n).reverse();
+    const s = Math.floor(n / 10) + (n % 10);
+    return dealt[s - 1];
+  }
+
+  // ── 깊이 자르기 강제 ─────────────────────────
+  // packet: {id, up} 목록. 맨 위 n장을 한 덩어리로 뒤집는다.
+  const flipTop = (packet, n) => [...packet.slice(0, n).reverse().map((c) => ({ ...c, up: !c.up })), ...packet.slice(n)];
+  // a장을 뒤집고 더 깊이 b장을 뒤집은 뒤, 앞면 카드를 걷어 내고 처음 나오는 뒷면 카드
+  function cutDeeper(deck, a, b) {
+    let p = deck.map((id) => ({ id, up: false }));
+    p = flipTop(flipTop(p, a), b);
+    return p.find((c) => !c.up).id;
+  }
+
+  // ── 길브레스 일반형: k가지가 돌아가며 놓인 덱 ─
+  // 리플 뒤 위에서 k장씩 끊으면 모든 묶음에 k가지가 하나씩 들어 있는지
+  function groupsComplete(deck, k, kindOf) {
+    for (let i = 0; i + k <= deck.length; i += k) {
+      if (new Set(deck.slice(i, i + k).map(kindOf)).size !== k) return false;
+    }
+    return true;
+  }
+
+  // ── 두 더미의 균형 ──────────────────────────
+  // 빨강과 검정이 같은 수인 덱을 반으로 나누면 한쪽 빨강 수 = 다른 쪽 검정 수
+  const redCount = (cards) => cards.filter(isRed).length;
+  const blackCount = (cards) => cards.length - redCount(cards);
+
+  // ── 스무 장 짝 맞히기 (무투스 데디트 노멘 코키스) ─
+  // 네 줄 주문의 글자 10개는 각각 두 번씩 나온다. 같은 글자 자리에 같은 짝을 놓는다.
+  const MUTUS = ['MUTUS', 'DEDIT', 'NOMEN', 'COCIS'];
+  const MUTUS_LETTERS = ['M', 'U', 'T', 'S', 'D', 'E', 'I', 'N', 'O', 'C'];
+  // pairs: [[a, b], …] 10쌍. 4줄×5칸 배치(줄마다 왼쪽부터)를 돌려준다.
+  function mutusLayout(pairs) {
+    const used = {};
+    return MUTUS.map((word) => word.split('').map((ch) => {
+      const k = MUTUS_LETTERS.indexOf(ch);
+      const n = used[ch] = (used[ch] || 0) + 1;
+      return pairs[k][n - 1];
+    }));
+  }
+  // 관객이 말한 두 줄(같은 줄이면 같은 번호)에서 짝의 자리를 찾는다.
+  function mutusFind(grid, r1, r2) {
+    const ch = MUTUS[r1].split('').find((c) => (r1 === r2 ? MUTUS[r1].split(c).length === 3 : MUTUS[r2].includes(c)));
+    const spots = [];
+    MUTUS.forEach((w, r) => w.split('').forEach((c, i) => { if (c === ch) spots.push(grid[r][i]); }));
+    return spots;
+  }
+
+  // 화투 48장 중 피는 24장이다
+  const isPi = (id) => /[PQR]$/.test(id);
+
+  // ── 숫자·마음 ─────────────────────────────
+  const rev3 = (n) => Number(String(n).padStart(3, '0').split('').reverse().join(''));
+  // 1089: 첫 자리와 끝 자리가 다른 세 자리 수 → 뒤집어 큰 수에서 작은 수 빼기 → 그 답을 뒤집어 더하기
+  function trick1089(n) {
+    const a = Math.max(n, rev3(n));
+    const b = Math.min(n, rev3(n));
+    const diff = a - b;
+    return { a, b, diff, diffRev: rev3(diff), sum: diff + rev3(diff) };
+  }
+  // 생일: ((달 × 5 + 6) × 4 + 9) × 5 + 날 = 100 × 달 + 날 + 165
+  const birthdayCode = (m, d) => ((m * 5 + 6) * 4 + 9) * 5 + d;
+  // 지운 숫자: 남은 숫자의 합으로 지운 숫자(0이 아닌 수)를 찾는다
+  const missingDigit = (rest) => {
+    const r = rest.reduce((s, d) => s + d, 0) % 9;
+    return r === 0 ? 9 : 9 - r;
+  };
+  // 마방진: 목표 합 T(34 이상)로 4×4를 채운다 (아서 벤저민의 틀)
+  const magicSquare = (T) => [
+    [T - 20, 1, 12, 7],
+    [11, 8, T - 21, 2],
+    [5, 10, 3, T - 18],
+    [4, T - 19, 6, 9],
+  ];
+  // 나이 카드: k번째 카드에는 2^k 자리가 1인 수(1~63)가 적혀 있다
+  const ageCards = () => [1, 2, 4, 8, 16, 32].map((bit) => Array.from({ length: 63 }, (_, i) => i + 1).filter((n) => n & bit));
+  // 주사위: 마주 보는 면의 합은 7
+  const diceHiddenSum = (top, n = 3) => 7 * n - top;
+
+  // ── 동전 ───────────────────────────────────
+  // 처음 앞면 수의 홀짝과 뒤집은 횟수로, 덮인 동전이 앞면인지 안다
+  function coveredIsHeads(startHeads, flips, visibleHeads) {
+    const parity = (startHeads + flips) % 2;
+    return (visibleHeads % 2) !== parity;
+  }
+
+  // ── 세 컵 뒤집기: 두 개씩 뒤집으면 엎어진 컵 수의 홀짝이 바뀌지 않는다 ─
+  function cupsSolution(start, moves = 3) {
+    const pairs = [[0, 1], [0, 2], [1, 2]];
+    const flip = (s, [i, j]) => s.map((v, k) => (k === i || k === j ? !v : v));
+    const walk = (s, left, path) => {
+      if (left === 0) return s.every((v) => v) ? path : null;
+      for (const p of pairs) {
+        const r = walk(flip(s, p), left - 1, [...path, p]);
+        if (r) return r;
+      }
+      return null;
+    };
+    return walk(start, moves, []);
+  }
+
+  // ── 숫자 마술 2 ───────────────────────────
+  // 3·5·7로 나눈 나머지로 1~105의 수를 되찾는다 (중국인의 나머지 정리)
+  const crt357 = (a, b, c) => ((70 * a + 21 * b + 15 * c) % 105) || 105;
+  // 카프리카 상수: 큰 순서 − 작은 순서를 되풀이하면 6174
+  function kaprekar(n) {
+    const steps = [];
+    let x = n;
+    for (let i = 0; i < 10 && x !== 6174; i++) {
+      const d = String(x).padStart(4, '0').split('');
+      const hi = Number(d.slice().sort().reverse().join(''));
+      const lo = Number(d.slice().sort().join(''));
+      steps.push({ hi, lo, diff: hi - lo });
+      x = hi - lo;
+    }
+    return { steps, end: x };
+  }
+  // 바셰의 수 맞히기: ×3, 반으로(홀수면 1 더하고), ×3, 반으로(홀수면 1 더하고), 9로 나눈 몫
+  function bachet(n) {
+    let v = n * 3;
+    const odd1 = v % 2 === 1;
+    v = (v + (odd1 ? 1 : 0)) / 2;
+    v *= 3;
+    const odd2 = v % 2 === 1;
+    v = (v + (odd2 ? 1 : 0)) / 2;
+    const q = Math.floor(v / 9);
+    return { odd1, odd2, q, guess: 4 * q + (odd1 ? 1 : 0) + (odd2 ? 2 : 0) };
+  }
+  // 아무 숫자 자리의 카드: n장을 한 장씩 내려놓아 그 더미를 다시 위에 올린다
+  const dealBack = (deck, n) => [...deck.slice(0, n).reverse(), ...deck.slice(n)];
+  // 세 더미 합: 값 v의 카드부터 top까지 세며 더미를 만들고, 남은 덱에서 세 값의 합만큼 센다
+  function threePileSum(deck, value, top = 10) {
+    let i = 0;
+    const firsts = [];
+    for (let k = 0; k < 3; k++) {
+      const v = value(deck[i]);
+      firsts.push(v);
+      i += top - v + 1;
+    }
+    const s = firsts.reduce((a, b) => a + b, 0);
+    return { firsts, sum: s, card: deck[i + s - 1], index: i + s - 1 };
+  }
+  // 계산으로 카드 맞히기: (값 × 2 + 5) × 5 + 무늬 번호 − 25 = 값 × 10 + 무늬 번호
+  const cardCode = (v, s) => (v * 2 + 5) * 5 + s;
+
+  // ── 숫자 마술 3 ───────────────────────────
+  // 앞의 두 수를 더해 가는 수열 10개의 합은 언제나 7번째 수 × 11
+  function fibo10(a, b) {
+    const s = [a, b];
+    while (s.length < 10) s.push(s[s.length - 1] + s[s.length - 2]);
+    return { seq: s, sum: s.reduce((x, y) => x + y, 0) };
+  }
+  // 번개 덧셈: 첫 수 A를 보고 합을 예언한다 (마술사는 관객 수마다 9999에서 뺀 수를 적는다)
+  const lightningSum = (a) => a + 19998;
+  // 요일: 그 해 각 달의 "0일"의 요일(일요일 0)을 외워 두면 (날짜 + 달 코드) % 7
+  const monthCodes = (year) => Array.from({ length: 12 }, (_, m) => (new Date(year, m, 1).getDay() + 6) % 7);
+  const weekdayOf = (year, m, d) => (d + monthCodes(year)[m - 1]) % 7;
+  // 5로 끝나는 두 자리 수의 제곱: 앞자리 × (앞자리 + 1) 뒤에 25
+  const square5 = (n) => { const a = Math.floor(n / 10); return a * (a + 1) * 100 + 25; };
+  // 열두 더미: 48장을 열두 더미에 한 장씩 돌려 놓는다
+  const twelvePiles = (deck) => Array.from({ length: 12 }, (_, j) => deck.filter((_, i) => i % 12 === j));
+
+  // ── 숫자 마술 4 ───────────────────────────
+  // 주사위 세 개의 숫자: ((첫째 × 2 + 5) × 5 + 둘째) × 10 + 셋째 − 250 = 세 숫자를 이어 쓴 수
+  const threeDice = (a, b, c) => ((a * 2 + 5) * 5 + b) * 10 + c;
+  // 홀짝 손: 왼손 × 2 + 오른손 × 3이 홀수면 오른손이 홀수 개
+  const oddHand = (left, right) => ((left * 2 + right * 3) % 2 === 1 ? 'R' : 'L');
+  // 15 만들기 게임의 마방진 (가로·세로·대각선 합이 모두 15)
+  const LO_SHU = [[2, 7, 6], [9, 5, 1], [4, 3, 8]];
+
   const api = {
+    threeDice, oddHand, LO_SHU,
+    fibo10, lightningSum, monthCodes, weekdayOf, square5, twelvePiles,
+    crt357, kaprekar, bachet, dealBack, threePileSum, cardCode,
+    trick1089, birthdayCode, missingDigit, magicSquare, ageCards, diceHiddenSum, coveredIsHeads, cupsSolution,
+    MUTUS, MUTUS_LETTERS, mutusLayout, mutusFind, isPi,
+    spellStack, spellDeal, gatherAt, gergonnePlaces, tenToNineteen, flipTop, cutDeeper, groupsComplete, redCount, blackCount,
     RANKS, SUITS, fullDeck, rankOf, suitOf, rankIndex, seeded, shuffle,
     columns21, gather21, fourAces, overhandPeelTop, overhandRunToLast, clock,
     pileValue, makePiles, thirdPileValue, kruskalValue, kruskalPath, kruskalEnd, kruskalDeck,

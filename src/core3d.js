@@ -39,7 +39,21 @@ export function newState(sc) {
     if (!piles[p]) piles[p] = [];
     tilt[p] = 0;
   });
-  return { piles, tilt, face: { ...(sc.startFace ? sc.startFace() : {}) }, yaw: {}, offset: {}, free: {} };
+  // props: 카드가 아닌 소품(동전, 주사위, 컵, 손 …). 위치·회전·모양을 그대로 적는다.
+  const props = {};
+  Object.entries(sc.props ? sc.props() : {}).forEach(([id, p]) => { props[id] = { ...PROP_DEFAULT, ...p }; });
+  return { piles, tilt, face: { ...(sc.startFace ? sc.startFace() : {}) }, yaw: {}, offset: {}, free: sc.startFree ? sc.startFree() : {}, props };
+}
+
+// 소품 상태의 기본값. vis는 보이는 정도(0이면 사라짐), s는 크기.
+export const PROP_DEFAULT = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1, vis: 1 };
+
+// 주사위 값 v가 윗면에 오도록 하는 회전 (면 배치: +y 1, -y 6, +z 2, -z 5, +x 3, -x 4)
+export const dieRot = (v) => ({ 1: { rx: 0, rz: 0 }, 6: { rx: Math.PI, rz: 0 }, 2: { rx: -Math.PI / 2, rz: 0 }, 5: { rx: Math.PI / 2, rz: 0 }, 3: { rx: 0, rz: Math.PI / 2 }, 4: { rx: 0, rz: -Math.PI / 2 } }[v]);
+// 회전 값으로 지금 윗면의 주사위 값을 읽는다 (검증용)
+export function dieTop(p) {
+  const near = (a, b) => Math.abs(((a - b) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) < 1e-6;
+  return [1, 2, 3, 4, 5, 6].find((v) => near(p.rx, dieRot(v).rx) && near(p.rz, dieRot(v).rz));
 }
 
 export const pileOf = (s, id) => Object.keys(s.piles).find((p) => s.piles[p].includes(id));
@@ -153,6 +167,15 @@ export function apply(s, ev) {
         if (c.face !== undefined) s.face[c.id] = !!c.face;
       });
       return { dur: ev.dur || 900, cards: ev.cards.map((c, i) => ({ id: c.id, lift: ev.lift ?? 0.25, delay: i * (ev.stagger ?? 120) })) };
+    }
+    case 'prop': {
+      // 소품들의 새 위치·모양. set: { id: { x, y, z, rx, … } }
+      const ids = Object.keys(ev.set);
+      ids.forEach((id) => {
+        if (!s.props[id]) throw new Error(`없는 소품 ${id}`);
+        Object.assign(s.props[id], ev.set[id]);
+      });
+      return { dur: ev.dur || 900, view: ev.view, cards: [], props: ids.map((id, i) => ({ id, lift: ev.lift ?? 0, delay: i * (ev.stagger ?? 0) })) };
     }
     case 'view':
       return { dur: 1000, view: ev.name, cards: [] };

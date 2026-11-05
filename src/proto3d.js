@@ -18,6 +18,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { CARD_T, apply, isHwatu, isRed, newState, pileOf } from './core3d.js';
+import { buildProp } from './props3d.js';
 import { SCENARIOS, cardsOf } from './scenes3d.js';
 
 export { SCENARIOS };
@@ -294,6 +295,27 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     meshes[id] = m;
   });
 
+  // 소품: 장면이 정한 모양으로 한 번 만들고, 위치·회전·크기만 바꾼다
+  const propSpecs = sc.props ? sc.props() : {};
+  const propIds = Object.keys(propSpecs);
+  const props = {};
+  propIds.forEach((id) => {
+    const g = buildProp({ ...propSpecs[id], mark: (sc.marks || []).includes(id) }, keep, texture);
+    scene.add(g);
+    props[id] = g;
+  });
+  const setProp = (g, p) => {
+    g.position.set(p.x, p.y, p.z);
+    g.rotation.set(p.rx, p.ry, p.rz);
+    g.scale.setScalar(Math.max(0.0001, p.s * p.vis));
+    g.visible = p.vis > 0.001;
+    if (g.userData.open) {
+      g.userData.open.visible = !p.closed;
+      g.userData.closed.visible = !!p.closed;
+    }
+  };
+  const meshOf = (id) => meshes[id] || props[id];
+
   const labels = sc.labels.map((l) => {
     const el = document.createElement('span');
     el.className = `gl-label${l.plain ? ' plain' : ''}`;
@@ -326,6 +348,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
       meshes[id].position.copy(t.pos);
       meshes[id].rotation.set(t.rotX, t.rotY, 0);
     });
+    propIds.forEach((id) => setProp(props[id], state.props[id]));
     index = 0;
     current = null;
     wait = 1400 * slowMul;
@@ -349,11 +372,25 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     }
     const dur = hint.dur * slowMul;
     const parts = hint.cards.map((c) => ({ ...c, m: meshes[c.id], from: before[c.id], to: transformOf(sc, state, c.id), delay: (c.delay || 0) * slowMul }));
+    // 소품은 이전 모양에서 새 상태로 옮겨 간다. 손을 쥐고 펴는 것은 중간에 바꾼다.
+    const propParts = (hint.props || []).map((c) => {
+      const g = props[c.id];
+      const vis = g.visible ? 1 : 0;
+      return { ...c, g, delay: (c.delay || 0) * slowMul, to: { ...state.props[c.id] }, from: { x: g.position.x, y: g.position.y, z: g.position.z, rx: g.rotation.x, ry: g.rotation.y, rz: g.rotation.z, sv: g.scale.x * vis, closed: g.userData.closed ? g.userData.closed.visible : 0 } };
+    });
     const tmp = new Vector3();
     return {
       t: 0,
       update(t) {
         let done = t >= dur;
+        propParts.forEach((p) => {
+          const k = clamp01((t - p.delay) / dur);
+          if (k < 1) done = false;
+          const e = ease(k);
+          const L = (a, b) => a + (b - a) * e;
+          const sv = L(p.from.sv, p.to.s * p.to.vis);
+          setProp(p.g, { x: L(p.from.x, p.to.x), y: L(p.from.y, p.to.y) + Math.sin(Math.PI * e) * (p.lift || 0), z: L(p.from.z, p.to.z), rx: L(p.from.rx, p.to.rx), ry: L(p.from.ry, p.to.ry), rz: L(p.from.rz, p.to.rz), s: 1, vis: sv, closed: e < 0.5 ? p.from.closed : p.to.closed });
+        });
         parts.forEach((p) => {
           const k = clamp01((t - p.delay) / dur);
           if (k < 1) done = false;
@@ -389,6 +426,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
         return done;
       },
       finish() {
+        propParts.forEach((p) => setProp(p.g, p.to));
         parts.forEach((p) => {
           p.m.position.copy(p.to.pos);
           p.m.rotation.set(p.to.rotX, p.to.rotY, 0);
@@ -457,7 +495,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     camera.aspect = width / height;
     // 장면의 카드가 잘리지 않을 거리
     const tan = Math.tan((camera.fov * Math.PI) / 360);
-    radius = Math.max(2.4, (sc.fit || 1.02) / (tan * camera.aspect), (sc.fitV || 0) / tan);
+    radius = Math.max(sc.minR || 2.4, (sc.fit || 1.02) / (tan * camera.aspect), (sc.fitV || 0) / tan);
     // 안개는 카드보다 먼 테이블 끝만 가리도록 카메라 거리에 맞춘다
     scene.fog.near = radius + 1.5;
     scene.fog.far = radius + 9;
@@ -472,10 +510,10 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
   const tmp = new Vector3();
   function placeLabels() {
     labels.forEach((l) => {
-      const m = meshes[l.id];
+      const m = meshOf(l.id);
       const side = (m.position.x < lookAt.x ? 1 : -1) * (l.plain ? -1 : 1);
       tmp.copy(m.position);
-      tmp.x += side * ((isHwatu(l.id) ? HWATU_W : CARD_W) / 2 + 0.03);
+      tmp.x += side * (props[l.id] ? 0.16 : (isHwatu(l.id) ? HWATU_W : CARD_W) / 2 + 0.03);
       tmp.project(camera);
       const x = (tmp.x * 0.5 + 0.5) * width;
       const y = (-tmp.y * 0.5 + 0.5) * height;

@@ -110,6 +110,32 @@ h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
 }
 .pc.still { transition: none; }
 .pc.gone { opacity: 0 !important; pointer-events: none; }
+
+/* 소품: 동전, 주사위, 컵, 손 등 (크기는 stage.js가 정한다) */
+.prop { perspective: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); }
+.prop > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.prop.xr { outline: 2px dashed var(--brass); outline-offset: 3px; border-radius: 8px; }
+.prop.hl { filter: drop-shadow(0 0 6px rgba(220, 183, 111, 0.95)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); }
+.prop-note .note-in {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 4%;
+  background: #fbf5e4;
+  color: #2b2320;
+  border-radius: 3px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: calc(var(--cw) * 0.2);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.prop-note.hl .note-in { box-shadow: 0 0 0 2px var(--brass); }
+.prop-note .note-in.big { font-size: calc(var(--cw) * 0.42); }
 .pc-in {
   position: relative;
   width: 100%;
@@ -241,6 +267,10 @@ h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
 .mini.lead .pip { width: 16px; height: 16px; }
 .mini.xr { border: 2px dashed var(--brass); background: #f4e3b8; }
 .mini.hw { position: relative; width: 33px; font-size: 13px; overflow: hidden; }
+.mini.pm { background: none; border: 0; box-shadow: none; transform: none; width: 44px; height: 44px; padding: 2px; }
+.mini.pm svg { width: 100%; height: 100%; display: block; }
+.mini.pm-note .note-in { width: 40px; height: 30px; display: flex; align-items: center; justify-content: center; background: #fbf5e4; color: #2b2320; border-radius: 3px; font: 700 13px/1 var(--display); overflow: hidden; }
+.mini.pm-hand, .mini.pm-bill, .mini.pm-pencil { padding: 0; }
 .mini.lead.hw { width: 38px; font-size: 14px; }
 
 /* 오늘의 마술 */
@@ -303,6 +333,8 @@ h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
 .decks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .decks button { min-height: 44px; border: 0; background: none; color: var(--mute); font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .decks button + button { border-left: 1px solid var(--line); }
+.decks button:nth-child(3n + 1) { border-left: 0; }
+.decks button:nth-child(n + 4) { border-top: 1px solid var(--line); }
 .decks button[aria-pressed="true"] { background: var(--brass); color: var(--brass-ink); }
 .month-ask { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 
