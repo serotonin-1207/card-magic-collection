@@ -1146,7 +1146,14 @@
     return `${names[mv] || mv}${suit}`;
   }
 
+  // ── 36차분 ──
+  // 손가락 곱셈(6~10): 접은(편) 손가락 수 합 × 10 + 남은 손가락 곱
+  const fingerMult = (a, b) => { const up = (a - 5) + (b - 5); const down = (10 - a) * (10 - b); return { up, down, value: up * 10 + down }; };
+  // 뒤러의 마방진(1514)
+  const DURER = [[16, 3, 2, 13], [5, 10, 11, 8], [9, 6, 7, 12], [4, 15, 14, 1]];
+
   const api = {
+    fingerMult, DURER,
     invisibleMate,
     dealStop, pirates, square50,
     pegTriangle, reverseAdd, collatz,

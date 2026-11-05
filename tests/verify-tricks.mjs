@@ -43,6 +43,7 @@ import '../js/tricks-kf32.js';
 import '../js/tricks-kf33.js';
 import '../js/tricks-kf34.js';
 import '../js/tricks-kf35.js';
+import '../js/tricks-kf36.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1674,6 +1675,23 @@ check('보이지 않는 덱 짝: 모든 카드가 서로 짝(되돌리면 자기
     const ids = Object.values(t.kf.start).filter((o) => o.k === 'card').map((o) => o.id);
     assert.equal(new Set(ids).size, ids.length, id);
   });
+});
+
+check('손가락 곱셈·뒤러의 마방진: 모든 경우 성립', () => {
+  for (let a = 6; a <= 10; a++) for (let b = 6; b <= 10; b++) assert.equal(L.fingerMult(a, b).value, a * b);
+  const D = L.DURER;
+  const all = D.flat();
+  assert.deepEqual([...all].sort((x, y) => x - y), Array.from({ length: 16 }, (_, i) => i + 1));
+  D.forEach((row) => assert.equal(row.reduce((s, v) => s + v, 0), 34));
+  for (let c = 0; c < 4; c++) assert.equal(D.reduce((s, row) => s + row[c], 0), 34);
+  assert.equal(D[0][0] + D[1][1] + D[2][2] + D[3][3], 34);
+  assert.equal(D[0][3] + D[1][2] + D[2][1] + D[3][0], 34);
+  assert.equal(D[0][0] + D[0][3] + D[3][0] + D[3][3], 34);
+  assert.equal(D[1][1] + D[1][2] + D[2][1] + D[2][2], 34);
+  for (let r = 0; r < 4; r += 2) for (let c = 0; c < 4; c += 2) assert.equal(D[r][c] + D[r][c + 1] + D[r + 1][c] + D[r + 1][c + 1], 34);
+  // 마주 보는 자리(가운데 대칭)의 합은 17
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) assert.equal(D[r][c] + D[3 - r][3 - c], 17);
+  assert.deepEqual([D[3][1], D[3][2]], [15, 14]);
 });
 
 const P3D = await import('../src/proto3d.js');
