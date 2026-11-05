@@ -15,6 +15,7 @@ function prop3(o) {
   if (o.k === 'coin' && o.stand) p.rx = Math.PI / 2;
   if (o.k === 'die') Object.assign(p, dieRot(o.v || 1));
   if (o.k === 'cup' && o.down === false) p.rx = Math.PI;
+  if (o.k === 'glass' && o.flip) p.rx = Math.PI;
   if (o.k === 'hand') {
     p.closed = o.closed ? 1 : 0;
     if (o.palm === 'down') p.rz = Math.PI;
@@ -37,7 +38,7 @@ export function kfScene(kf) {
   // 화면 범위: 모든 장면에서 물건이 놓인 곳을 감싼다
   const all = [start, ...steps.map((s) => s.state)].flatMap((st) => names.filter((n) => !st[n].hide).map((n) => st[n]));
   // 물건마다 가운데에서 가장자리까지의 거리(가로, 세로)
-  const HALF = { card: [0.32, 0.44], note: null, hand: [0.2, 0.3], coin: [0.13, 0.13], die: [0.09, 0.09], cup: [0.17, 0.17], ball: [0.06, 0.06], band: [0.12, 0.12], pencil: [0.3, 0.05], clip: [0.05, 0.08], bill: [0.35, 0.17], cloth: [0.3, 0.3] };
+  const HALF = { card: [0.32, 0.44], note: null, hand: [0.2, 0.3], coin: [0.13, 0.13], die: [0.09, 0.09], cup: [0.17, 0.17], ball: [0.06, 0.06], band: [0.12, 0.12], pencil: [0.3, 0.05], clip: [0.05, 0.08], bill: [0.35, 0.17], cloth: [0.3, 0.3], glass: [0.16, 0.16] };
   const half = (o) => (o.k === 'note' ? [(o.w || 0.46) / 2, (o.h || 0.28) / 2] : o.k === 'rope' ? [(o.len || 0.8) / 2, 0.05] : o.k === 'cloth' ? [(o.w || 0.55) / 2, (o.w || 0.55) / 2] : HALF[o.k] || [0.2, 0.2]);
   const xs = all.flatMap((o) => [(o.x || 0) - half(o)[0], (o.x || 0) + half(o)[0]]);
   const zs = all.flatMap((o) => [(o.z || 0) - half(o)[1], (o.z || 0) + half(o)[1]]);
@@ -56,7 +57,7 @@ export function kfScene(kf) {
     startFace: () => Object.fromEntries(cardNames.map((n) => [start[n].id, !!start[n].face])),
     props: () => Object.fromEntries(propNames.map((n) => {
       const o = start[n];
-      return [n, { kind: o.k, side: o.side, gold: o.gold, txt: o.txt, w: o.w, h: o.h, len: o.len, color: o.color, r: o.k === 'band' ? o.ring : undefined, ...prop3(o) }];
+      return [n, { kind: o.k, side: o.side, gold: o.gold, txt: o.txt, w: o.w, h: o.h, len: o.len, color: o.color, water: o.water, r: o.k === 'band' ? o.ring : undefined, ...prop3(o) }];
     })),
     minR: 1.3,
     fit: (Math.max(...xs) - Math.min(...xs)) / 2 + 0.18,

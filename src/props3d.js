@@ -17,7 +17,7 @@ import {
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
 // 소품 크기(테이블 위에 놓일 때 가운데 높이). 장면에서 y를 정할 때 쓴다.
-export const PROP_H = { coin: 0.011, die: 0.085, cup: 0.16, ball: 0.055, band: 0.012, note: 0.004, hand: 0.035, pencil: 0.018, clip: 0.003, bill: 0.002, rope: 0.014, cloth: 0.003 };
+export const PROP_H = { coin: 0.011, die: 0.085, cup: 0.16, ball: 0.055, band: 0.012, note: 0.004, hand: 0.035, pencil: 0.018, clip: 0.003, bill: 0.002, rope: 0.014, cloth: 0.003, glass: 0.16 };
 
 function coinCanvas(side, gold) {
   const c = canvas(256, 256);
@@ -207,6 +207,20 @@ export function buildProp(spec, keep, texture) {
       const c = add(new Mesh(keep(new TorusGeometry(0.035, 0.005, 8, 28)), mat({ color: '#c9ccd2', metalness: 0.8, roughness: 0.3 })));
       c.scale.set(1, 2.3, 1);
       c.rotation.x = -Math.PI / 2;
+      break;
+    }
+    case 'glass': {
+      // 투명한 유리컵 (위가 열림). water면 물을 채운다.
+      const glass = mat({ color: '#dcebf5', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, side: DoubleSide, depthWrite: false });
+      const body = add(new Mesh(keep(new CylinderGeometry(0.15, 0.12, 0.32, 32, 1, true)), glass));
+      body.castShadow = false;
+      const base = add(new Mesh(keep(new CylinderGeometry(0.12, 0.12, 0.012, 32)), glass));
+      base.position.y = -0.154;
+      if (spec.water) {
+        const w = add(new Mesh(keep(new CylinderGeometry(0.14, 0.12, 0.24, 32)), mat({ color: '#5aa0dc', transparent: true, opacity: 0.35, roughness: 0.1, depthWrite: false })));
+        w.position.y = -0.03;
+        w.castShadow = false;
+      }
       break;
     }
     case 'rope': {

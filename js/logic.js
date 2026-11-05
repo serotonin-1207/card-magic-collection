@@ -570,7 +570,24 @@
   // 만진 동전 맞히기: 3×3에서 조수가 처음 가리키는 동전의 "어느 부분"을 짚어 위치를 알린다
   const touchCode = (r, c) => ({ r, c });
 
+  // ── 8차 ───────────────────────────────────
+  // 시계 두드리기: 관객은 생각한 수 n의 다음 수부터 한 번 두드릴 때마다 하나씩 세다가 20에서 멈춘다.
+  // 마술사는 처음 7번은 아무 곳이나, 8번째는 12, 그 뒤로는 시계 반대 방향으로 하나씩 두드린다.
+  function clockTap(n) {
+    const stopAt = 20 - n; // 몇 번째 두드림에서 멈추는지
+    const tapAt = (k) => (k < 8 ? null : 12 - (k - 8));
+    return { stopAt, hour: tapAt(stopAt) };
+  }
+  // 더블 언더컷: 맨 위 카드 아래에 틈을 잡고 두 번 아래에서 떼어 올리면 그 카드가 맨 아래로 간다
+  function doubleUndercut(deck, half) {
+    const [top, ...rest] = deck;
+    const b1 = rest.slice(0, rest.length - half), b2 = rest.slice(rest.length - half);
+    const step1 = [...b2, top, ...b1];
+    return { step1, step2: [...b1, ...b2, top] };
+  }
+
   const api = {
+    clockTap, doubleUndercut,
     kruskalPathBy, kruskalDeckBy, hwKruskalValue, binaryQuestions, touchCode,
     fourPiles, digitTriangle, gaussSum, times11,
     cutToMonth, calendarColumn, squareRoot,

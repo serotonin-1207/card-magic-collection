@@ -15,6 +15,7 @@ import '../js/tricks-kf4.js';
 import '../js/tricks-kf5.js';
 import '../js/tricks-kf6.js';
 import '../js/tricks-kf7.js';
+import '../js/tricks-kf8.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -511,7 +512,7 @@ check('세 컵 뒤집기: 마술사 배치는 세 번에 성공, 관객 배치�
 });
 
 check('소품 마술: 소품 종류가 무대에서 그릴 수 있는 것만 쓰임', () => {
-  const kinds = new Set(['coin', 'die', 'cup', 'ball', 'band', 'note', 'hand', 'pencil', 'clip', 'bill', 'rope', 'cloth']);
+  const kinds = new Set(['coin', 'die', 'cup', 'ball', 'band', 'note', 'hand', 'pencil', 'clip', 'bill', 'rope', 'cloth', 'glass']);
   const props = TRICKS.filter((t) => ['coin', 'mind', 'object'].includes(t.deck));
   assert.ok(props.length >= 18);
   for (const t of props) {
@@ -736,6 +737,40 @@ check('화투 쿠르스칼·일곱 번 묻기: 배치는 1~5번째 출발이 모
   }
 });
 
+check('시계 두드리기·더블 언더컷·힌두 글림프스: 1~12 모두 맞고, 맨 위가 맨 아래로, 열쇠는 관객 패 바로 위', () => {
+  for (let n = 1; n <= 12; n++) {
+    const c = L.clockTap(n);
+    assert.equal(c.hour, n);
+    assert.ok(c.stopAt >= 8);
+  }
+  const t = TRICKS.find((x) => x.id === 'clock-tap');
+  assert.ok(t);
+  for (let size = 6; size <= 52; size++) {
+    const deck = Array.from({ length: size }, (_, i) => i);
+    for (let half = 1; half < size - 1; half++) {
+      const r = L.doubleUndercut(deck, half);
+      assert.equal(r.step2.at(-1), 0);
+      assert.deepEqual(r.step2.slice(0, -1), deck.slice(1));
+      assert.deepEqual([...r.step1].sort((a, b) => a - b), deck);
+    }
+  }
+  ['hindu-glimpse', 'hw-hindu-glimpse'].forEach((id) => {
+    const h = TRICKS.find((x) => x.id === id);
+    const before = h.kf.steps.at(-2).state; // 관객 패가 왼손 덩어리 위
+    const after = h.kf.steps.at(-1).state; // 오른손 덩어리를 얹은 뒤
+    const key = h.marks[0];
+    const sel = h.show.at(-1).cards.find((c) => c.hl).id;
+    const selName = Object.keys(before).find((n) => before[n].id === sel);
+    const pile = (st) => Object.keys(st).filter((n) => st[n].k === 'card' && st[n].x === before[selName].x && st[n].z === before[selName].z);
+    assert.ok(Math.abs(after[key].y - before[selName].y - 0.016) < 1e-9, `${id} 열쇠 높이`);
+    assert.equal(after[key].x, before[selName].x);
+    // 얹은 덩어리와 남은 덩어리가 겹치지 않고, 모든 패가 한 더미
+    const ys = pile(after).filter((n) => n !== selName).map((n) => after[n].y).concat(before[selName].y);
+    assert.equal(new Set(ys.map((y) => y.toFixed(4))).size, ys.length, `${id} 높이 겹침`);
+    assert.equal(ys.length, Object.values(after).filter((o) => o.k === 'card').length, `${id} 한 더미`);
+  });
+});
+
 const P3D = await import('../src/proto3d.js');
 const where = (s) => {
   const ids = [...Object.values(s.piles).flat(), ...Object.keys(s.free)];
@@ -759,7 +794,7 @@ check('3D 보기: 모든 장면이 끝 상태 조건을 만족하고 카드가 �
 check('3D 보기: 모든 마술에 3D 장면이 있고, 소품 장면은 소품 종류가 올바름', () => {
   const missing = TRICKS.filter((t) => !t.proto3d).map((t) => t.id);
   assert.deepEqual(missing, []);
-  const kinds = new Set(['coin', 'die', 'cup', 'ball', 'band', 'note', 'hand', 'pencil', 'clip', 'bill', 'rope', 'cloth']);
+  const kinds = new Set(['coin', 'die', 'cup', 'ball', 'band', 'note', 'hand', 'pencil', 'clip', 'bill', 'rope', 'cloth', 'glass']);
   for (const key of Object.keys(P3D.SCENARIOS)) {
     const sc = P3D.SCENARIOS[key];
     if (sc.props) Object.entries(sc.props()).forEach(([id, p]) => assert.ok(kinds.has(p.kind), `${key} ${id} ${p.kind}`));

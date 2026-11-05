@@ -48,6 +48,7 @@
         if (o.k === 'rope') Object.assign(p, { pwp: (o.len || 0.8) * 31, php: 4 });
         if (o.k === 'cloth') Object.assign(p, { color: o.color, pwp: (o.w || 0.55) * 31, php: (o.w || 0.55) * 44 });
         if (o.k === 'bill') Object.assign(p, { color: o.color, txt: o.txt });
+        if (o.k === 'glass') { p.water = o.water ? 1 : 0; if (o.flip) p.r = (p.r || 0) + 180; }
         // 2D 무대의 소품 id는 '영문 소문자+숫자' 형식이어야 해서 그리는 순서 번호로 붙인다
         items.push(C(`ob${o.order}`, x, y, p));
       }

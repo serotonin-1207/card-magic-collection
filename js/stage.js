@@ -86,7 +86,7 @@
   // ── 소품 ── 카드 대신 동전, 주사위, 컵 같은 물건을 그린다. 크기는 카드 너비(cw)의 배수.
   const PROP_SIZE = {
     coin: [0.56, 0.56], die: [0.5, 0.5], cup: [0.82, 0.96], ball: [0.26, 0.26], band: [0.95, 0.5],
-    note: [1.7, 1.0], hand: [1.25, 1.45], pencil: [2.4, 0.2], clip: [0.24, 0.6], bill: [2.3, 1.05], rope: [3, 0.3], cloth: [1.6, 1.6],
+    note: [1.7, 1.0], hand: [1.25, 1.45], pencil: [2.4, 0.2], clip: [0.24, 0.6], bill: [2.3, 1.05], rope: [3, 0.3], cloth: [1.6, 1.6], glass: [0.7, 0.9],
   };
   const PIP_AT = { 1: [[20, 20]], 2: [[11, 11], [29, 29]], 3: [[11, 11], [20, 20], [29, 29]], 4: [[11, 11], [29, 11], [11, 29], [29, 29]], 5: [[11, 11], [29, 11], [20, 20], [11, 29], [29, 29]], 6: [[11, 10], [29, 10], [11, 20], [29, 20], [11, 30], [29, 30]] };
   const escTxt = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -128,6 +128,11 @@
         return svg('0 0 100 10', `<path d="M3 5 Q25 2 50 5 T97 5" fill="none" stroke="#d9c49a" stroke-width="5" stroke-linecap="round"/><path d="M3 5 Q25 2 50 5 T97 5" fill="none" stroke="#b39a6a" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 3"/>`);
       case 'cloth':
         return svg('0 0 40 40', `<rect x="1" y="1" width="38" height="38" rx="3" fill="${it.color || '#2f6fa8'}"/><path d="M1 13 H39 M1 27 H39 M13 1 V39 M27 1 V39" stroke="rgba(255,255,255,0.35)" stroke-width="1.6"/><rect x="1" y="1" width="38" height="38" rx="3" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="1.2"/>`);
+      case 'glass': {
+        // 투명한 유리컵. water가 있으면 물을 채운다.
+        const water = it.water ? '<path d="M7.2 18 L32.8 18 L30.5 45 H9.5 Z" fill="rgba(80,150,220,0.35)"/>' : '';
+        return svg('0 0 40 48', `${water}<path d="M5 2 H35 L31 46 H9 Z" fill="rgba(220,235,245,0.18)" stroke="rgba(235,245,255,0.85)" stroke-width="1.6"/><path d="M9 6 L11 40" stroke="rgba(255,255,255,0.55)" stroke-width="1.2"/>`);
+      }
       case 'bill':
         return svg('0 0 92 42', `<rect x="1" y="1" width="90" height="40" rx="2" fill="${it.color || '#9fc3d8'}" stroke="rgba(0,0,0,0.25)" stroke-width="1.2"/><circle cx="66" cy="21" r="11" fill="rgba(255,255,255,0.4)"/><text x="24" y="26" text-anchor="middle" font-size="11" font-weight="700" fill="#2b2f3a">${escTxt(it.txt || '1000')}</text>`);
       default:
@@ -135,7 +140,7 @@
     }
   }
   // 소품의 모양이 바뀌었는지 비교할 값
-  const propKey = (it) => [it.p, it.side, it.v, it.down, it.txt, it.closed, it.gold, it.color, it.big].join('|');
+  const propKey = (it) => [it.p, it.side, it.v, it.down, it.txt, it.closed, it.gold, it.color, it.big, it.water].join('|');
 
   class Stage {
     constructor(el) {
