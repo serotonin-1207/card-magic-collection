@@ -154,7 +154,7 @@
           frames: [{ say: '모두 달라 보임', at: { how: { hide: true }, ...hideShort, ...allFace } }] },
         { t: '멈춘 곳 아래는 늘 같은 카드',
           text: `뒷면으로 넘기다 관객이 멈추라고 하면 그 자리를 들어 올립니다. 들린 덩어리의 맨 아래가 긴 카드에 걸린 자리이므로, 아래 덩어리 맨 위는 늘 짧은 ${nameKo(force)}입니다.`,
-          frames: [{ say: '같은 카드', at: { ...showShort, ...Object.fromEntries(others.map((_, i) => [`l${i}`, { face: false }])), [`s${stop}`]: { x: 0.4, z: 0.5, y: 0.05, face: true }, pred: on() }, hl: [`s${stop}`, 'pred'] }] },
+          frames: [{ say: '같은 카드', at: { ...showShort, ...Object.fromEntries(others.map((_, i) => [`l${i}`, { face: false }])), [`s${stop}`]: { hide: false, x: 0.4, z: 0.5, y: 0.05, face: true }, pred: on() }, hl: [`s${stop}`, 'pred'] }] },
       ],
       marks: [`s${stop}`],
       mistakes: ['관객이 덱을 직접 펼쳐 보게 하면 같은 카드가 잔뜩 있는 것이 드러납니다. 덱은 늘 마술사가 쥐세요.', '리플할 때 방향을 바꾸면 짧은 카드가 보입니다.'],

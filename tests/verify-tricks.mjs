@@ -32,6 +32,7 @@ import '../js/tricks-kf21.js';
 import '../js/tricks-kf22.js';
 import '../js/tricks-kf23.js';
 import '../js/tricks-kf24.js';
+import '../js/tricks-kf25.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1356,9 +1357,39 @@ check('불가리아 솔리테어·장미 꽃잎·밑장 빼기·스벵갈리: �
   // 스벵갈리: 멈춘 자리에서 나온 카드는 짧은 카드(같은 카드)
   const sv = TRICKS.find((x) => x.id === 'svengali-deck');
   const last = sv.kf.steps.at(-1).state;
-  const shown = Object.entries(last).filter(([, o]) => o.k === 'card' && o.face && Math.abs(o.x - 0.4) < 1e-9);
+  const shown = Object.entries(last).filter(([, o]) => o.k === 'card' && o.face && !o.hide && Math.abs(o.x - 0.4) < 1e-9);
   assert.equal(shown.length, 1);
   assert.ok(shown[0][1].id.startsWith('QH'));
+});
+
+check('공평한 휜 동전·심슨 역설·컬·핑키 카운트: 모든 경우 성립', () => {
+  for (let k = 1; k < 100; k++) {
+    const p = k / 100;
+    const v = L.vonNeumann(p);
+    assert.ok(Math.abs(v.ht - v.th) < 1e-12);
+    assert.ok(Math.abs(v.ht + v.th + v.again - 1) < 1e-12);
+  }
+  // 심슨: 부분마다 B가 높고 전체는 A가 높음(앱의 표 그대로)
+  const sp = TRICKS.find((x) => x.id === 'simpson-paradox');
+  const nums = (t) => [...t.matchAll(/(\d+)\/(\d+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  const [a1, a2] = nums(sp.kf.start.a.txt);
+  const [b1, b2] = nums(sp.kf.start.b.txt);
+  assert.ok(L.rate(b1) > L.rate(a1) && L.rate(b2) > L.rate(a2));
+  assert.ok(L.rate([a1[0] + a2[0], a1[1] + a2[1]]) > L.rate([b1[0] + b2[0], b1[1] + b2[1]]));
+  // 컬: 모은 네 장이 덱 맨 아래 네 장
+  ['spread-cull', 'hw-spread-cull'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps[1].state;
+    const deck = Object.entries(st).filter(([, o]) => o.k === 'card').sort((p, q) => p[1].y - q[1].y).map(([, o]) => o.id);
+    const keys = t.marks.map((m) => t.kf.start[m].id);
+    assert.deepEqual(new Set(deck.slice(0, 4)), new Set(keys), id);
+  });
+  // 핑키 카운트: 옮긴 장 수 = 부른 수
+  [['pinky-count', 7], ['hw-pinky-count', 6]].forEach(([id, want]) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps.at(-1).state;
+    assert.equal(Object.values(st).filter((o) => o.k === 'card' && o.z > 0.5).length, want, id);
+  });
 });
 
 const P3D = await import('../src/proto3d.js');

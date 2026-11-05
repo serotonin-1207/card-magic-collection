@@ -971,7 +971,14 @@
   // 장미 꽃잎: 주사위 가운데 점(장미) 둘레의 점(꽃잎) 수. 3 → 2, 5 → 4, 나머지 0
   const petals = (dice) => dice.reduce((s, v) => s + (v === 3 ? 2 : v === 5 ? 4 : 0), 0);
 
+  // ── 25차분 ──
+  // 폰 노이만의 공평한 내기: 앞이 나올 확률이 p인 휜 동전을 두 번 던져 앞뒤/뒤앞만 센다
+  const vonNeumann = (p) => ({ ht: p * (1 - p), th: (1 - p) * p, again: p * p + (1 - p) * (1 - p) });
+  // 성공률(성공/시도)
+  const rate = ([a, b]) => a / b;
+
   const api = {
+    vonNeumann, rate,
     bulgarianStep, bulgarianRun, petals,
     peasantMultiply, teenMultiply, nineFingers,
     boardXor, boardFlipFor, fifthRoot,
