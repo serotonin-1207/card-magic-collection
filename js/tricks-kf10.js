@@ -102,8 +102,10 @@
     const chainPos = (k, [a, b]) => {
       const row = Math.floor(k / 5), j = k % 5;
       const col = row % 2 ? 4 - j : j;
-      return { [key(a, b)]: { x: -0.95 + col * 0.42, z: -0.6 + row * 0.3, txt: row % 2 ? `${b}|${a}` : `${a}|${b}` } };
+      return { [key(a, b)]: { x: -0.95 + col * 0.42, z: -0.6 + row * 0.3 } };
     };
+    // 3D에서도 같은 글자가 보이도록, 처음부터 사슬에 놓일 방향으로 적어 둔다
+    chain.forEach(([a, b], k) => { objs[key(a, b)].txt = Math.floor(k / 5) % 2 ? `${b}|${a}` : `${a}|${b}`; });
     const build = (from, to) => Object.assign({}, ...chain.slice(from, to).map((d, k) => chainPos(from + k, d)));
     const ends = [key(...chain[0]), key(...chain.at(-1))];
     mindT({

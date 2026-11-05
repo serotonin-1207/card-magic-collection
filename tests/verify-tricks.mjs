@@ -18,6 +18,7 @@ import '../js/tricks-kf7.js';
 import '../js/tricks-kf8.js';
 import '../js/tricks-kf9.js';
 import '../js/tricks-kf10.js';
+import '../js/tricks-kf11.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -827,6 +828,37 @@ check('도미노·동전 삼각형·느낌대로 나누기: 어느 도미노를 
     const r = L.intuitionSplit(deck, ch, 4);
     assert.ok(r.leftOk && r.rightOk, `나누기 ${ch.join('')}`);
   }
+});
+
+check('패 돌리기·글자 수 걷기·기호 표·ㄱ자 동전·회전 역설: 모든 경우 성립', () => {
+  [['royal-deal', 4], ['hw-gwang-deal', 3]].forEach(([id, players]) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const deck = Object.values(t.kf.start).filter((o) => o.k === 'card').map((o) => o.id);
+    const marks = t.kf.marks.map((n) => t.kf.start[n].id);
+    const hands = L.dealHands(deck, players, deck.length / players);
+    assert.deepEqual(hands[players - 1], marks, id);
+    assert.equal(new Set(deck).size, deck.length);
+  });
+  assert.ok(TRICKS.find((x) => x.id === 'royal-deal').kf.marks.map((n) => TRICKS.find((x) => x.id === 'royal-deal').kf.start[n].id).every((c) => c.endsWith('S')));
+  // 글자 수 걷기: 첫 줄 여덟 단어 어디서 출발해도 같은 단어
+  const t = TRICKS.find((x) => x.id === 'word-walk');
+  const words = [0, 1, 2, 3, 4].map((l) => t.kf.start[`t${l}`].txt).join(' ').split(' ');
+  const ends = [0, 1, 2, 3, 4, 5, 6, 7].map((s) => L.wordWalk(words, s).at(-1));
+  assert.equal(new Set(ends).size, 1);
+  assert.equal(words[ends[0]], t.kf.start.pred.txt);
+  for (let n = 10; n <= 99; n++) { const r = L.minusDigits(n); assert.ok(r % 9 === 0 && r >= 9 && r <= 90); }
+  const chart = TRICKS.find((x) => x.id === 'symbol-chart').kf.start;
+  Object.values(chart).filter((o) => /^\d+ /.test(o.txt || '')).forEach((o) => {
+    const [num, sym] = o.txt.split(' ');
+    assert.equal(sym === '★', Number(num) % 9 === 0, o.txt);
+  });
+  // ㄱ자: 끝 하나를 모서리 위로 올리면 가로 4, 세로 4
+  const after = [[-0.6, -0.3], [-0.2, -0.3], [0.2, -0.3], [-0.6, -0.3], [-0.6, 0.1], [-0.6, 0.5]];
+  assert.equal(L.lineCount(after, (x, z) => z === -0.3), 4);
+  assert.equal(L.lineCount(after, (x) => x === -0.6), 4);
+  // 회전 역설: 굴러간 둘레 길이 / 굴리는 동전 둘레 + 공전 1바퀴
+  assert.equal(L.rollingTurns(1, 1), 2);
+  assert.equal(L.rollingTurns(3, 1), 4);
 });
 
 const P3D = await import('../src/proto3d.js');

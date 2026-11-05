@@ -665,7 +665,32 @@
     return { col, leftOk: match(col.L), rightOk: match(swapped), rightAsDealt: match(col.R) };
   }
 
+  // ── 11차 ───────────────────────────────────
+  // 패 돌리기: players명에게 한 장씩 rounds바퀴 돌린다. 덱 위에서부터 차례로 나간다.
+  const dealHands = (deck, players, rounds) => Array.from({ length: players }, (_, p) => Array.from({ length: rounds }, (_, r) => deck[r * players + p]));
+  // 마지막 사람(마술사)에게 want가 가도록 덱을 쌓는다. 나머지 자리는 filler로 채운다
+  function stackForDealer(want, players, filler) {
+    const deck = [];
+    let f = 0;
+    for (let r = 0; r < want.length; r++) for (let p = 0; p < players; p++) deck.push(p === players - 1 ? want[r] : filler[f++]);
+    return deck;
+  }
+  // 글자 수 따라 걷기: 단어의 글자 수만큼 앞으로 가기를 되풀이해 마지막으로 닿는 단어
+  function wordWalk(words, start) {
+    let i = start;
+    const path = [i];
+    while (i + words[i].length < words.length) { i += words[i].length; path.push(i); }
+    return path;
+  }
+  // 동전 회전 역설: 반지름 r인 동전이 반지름 R인 동전 둘레를 한 바퀴 구르면 (R + r) / r 바퀴 돈다
+  const rollingTurns = (R, r) => (R + r) / r;
+  // 기호 표: 두 자리 수에서 자릿수 합을 빼면 언제나 9의 배수
+  const minusDigits = (n) => n - String(n).split('').reduce((a, d) => a + Number(d), 0);
+  // 동전 여섯 개 ㄱ자: 한 줄에 놓인 동전 수(같은 자리에 겹친 것도 센다)
+  const lineCount = (coins, line) => coins.filter(([x, z]) => line(x, z)).length;
+
   const api = {
+    dealHands, stackForDealer, wordWalk, rollingTurns, minusDigits, lineCount,
     dominoSet, dominoChain, coinTriangle, intuitionSplit,
     outFaro, faroPeriod, crimpLocate, digitRoot, russiaNumber, fallTime,
     clockTap, doubleUndercut,
