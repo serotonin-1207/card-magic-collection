@@ -23,6 +23,7 @@ import '../js/tricks-kf12.js';
 import '../js/tricks-kf13.js';
 import '../js/tricks-kf14.js';
 import '../js/tricks-kf15.js';
+import '../js/tricks-kf16.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1015,6 +1016,44 @@ check('페니의 게임·100 근처 곱셈·슬립 포스: 모든 경우 성립'
     assert.equal(lower[0][0], 'f', id);
     const ys = lower.map(([, o]) => o.y.toFixed(3));
     assert.equal(new Set(ys).size, ys.length, `${id}: 겹친 카드`);
+  });
+});
+
+check('하노이·대칭 전략·멕시칸 턴오버: 모든 경우 성립', () => {
+  // 1~8개 하노이: 2^n−1번, 규칙을 지키며 모두 옮겨짐
+  for (let n = 1; n <= 8; n++) {
+    const moves = L.hanoi(n);
+    assert.equal(moves.length, 2 ** n - 1);
+    const pegs = [[...Array(n).keys()].reverse(), [], []];
+    moves.forEach(([d, f, t]) => {
+      assert.equal(pegs[f].at(-1), d);
+      if (pegs[t].length) assert.ok(pegs[t].at(-1) > d, `${n}: 큰 것이 작은 것 위로`);
+      pegs[t].push(pegs[f].pop());
+    });
+    assert.equal(pegs[2].length, n);
+  }
+  // 앱 장면: 끝에 동전 셋이 "다" 자리에 큰 것부터 쌓임
+  const h = TRICKS.find((x) => x.id === 'coin-hanoi');
+  const end = h.kf.steps.at(-1).state;
+  ['k0', 'k1', 'k2'].forEach((k) => assert.ok(Math.abs(end[k].x - 0.75) < 1e-9));
+  assert.ok(end.k2.y < end.k1.y && end.k1.y < end.k0.y);
+  // 대칭: 반대편 자리는 가운데에서 같은 거리, 서로 겹치지 않음
+  const g = TRICKS.find((x) => x.id === 'coin-tray-game');
+  const st = g.kf.start;
+  [0, 1, 2].forEach((i) => {
+    const y = st[`y${i}`];
+    const m = st[`m${i + 1}`];
+    assert.ok(Math.abs((y.x + m.x) / 2 - st.m0.x) < 1e-9 && Math.abs((y.z + m.z) / 2 - st.m0.z) < 1e-9);
+  });
+  const pts = Object.entries(st).filter(([k]) => /^[ym]\d$/.test(k)).map(([, o]) => o);
+  pts.forEach((p, i) => pts.forEach((q, j) => { if (i < j) assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > 0.2, '동전 겹침'); }));
+  // 멕시칸 턴오버: 끝에 두 카드가 자리를 맞바꿈
+  ['mexican-turnover', 'hw-mexican-turnover'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const a = t.kf.start;
+    const b = t.kf.steps.at(-1).state;
+    assert.ok(Math.abs(b.s.x - a.o.x) < 1e-9 && Math.abs(b.o.x - a.s.x) < 1e-9, id);
+    assert.ok(b.s.face && b.o.face);
   });
 });
 

@@ -815,7 +815,17 @@
     return { da, db, left, right, value: left * 100 + right };
   }
 
+  // ── 16차분 ──
+  // 하노이의 탑: n개를 from에서 to로. [원판(0=가장 작음), from, to] 목록(2^n − 1번)
+  function hanoi(n, from = 0, to = 2, via = 1) {
+    if (!n) return [];
+    return [...hanoi(n - 1, from, via, to), [n - 1, from, to], ...hanoi(n - 1, via, to, from)];
+  }
+  // 대칭 전략: 가운데(c)를 기준으로 상대 자리의 반대편
+  const mirrorPos = (p, c = { x: 0, z: 0 }) => ({ x: 2 * c.x - p.x, z: 2 * c.z - p.z });
+
   const api = {
+    hanoi, mirrorPos,
     penneyCorr, penneyWin, penneyCounter, nearHundred,
     coinPairMove, coinPairs, benford, leadDigit,
     nimSum, nimMove, balancedTernary, birthdayProb,
