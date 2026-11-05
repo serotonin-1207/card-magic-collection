@@ -30,6 +30,7 @@ import '../js/tricks-kf19.js';
 import '../js/tricks-kf20.js';
 import '../js/tricks-kf21.js';
 import '../js/tricks-kf22.js';
+import '../js/tricks-kf23.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1304,6 +1305,27 @@ check('악마의 바둑판·다섯제곱근·램지·외운 덱·탑 체인지: 
     const deck = Object.entries(st).filter(([, o]) => o.k === 'card' && Math.abs(o.x - st.d0.x) < 1e-9).sort((p, q) => q[1].y - p[1].y);
     assert.equal(deck[0][0], 'w', id);
     assert.ok(st.s.face && Math.abs(st.s.x - st.d0.x) > 0.5, id);
+  });
+});
+
+check('농부 곱셈·손가락 9단·10대 곱셈·짧은 카드: 모든 경우 성립', () => {
+  for (let a = 1; a <= 200; a++) for (let b = 1; b <= 60; b++) assert.equal(L.peasantMultiply(a, b).sum, a * b);
+  for (let n = 1; n <= 10; n++) { const r = L.nineFingers(n); assert.equal(r.value, 9 * n); assert.equal(r.tens + r.ones, 9); }
+  for (let a = 11; a <= 19; a++) for (let b = 11; b <= 19; b++) assert.equal(L.teenMultiply(a, b).value, a * b);
+  const pm = TRICKS.find((x) => x.id === 'peasant-multiply');
+  assert.match(pm.kf.start.sum.txt, /= 888$/);
+  // 짧은 카드: 관객 카드는 짧은 카드 바로 아래, 그리고 컷(돌리기)을 몇 번 해도 붙어 있다
+  ['short-card', 'hw-short-card'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps[0].state;
+    const deck = Object.entries(st).filter(([, o]) => o.k === 'card' && Math.abs(o.x - st.d0.x) < 1e-9).sort((p, q) => q[1].y - p[1].y).map(([k]) => k);
+    const i = deck.indexOf('d3');
+    assert.equal(deck[i + 1], 's', id);
+    for (let cut = 0; cut < deck.length; cut++) {
+      const c = [...deck.slice(cut), ...deck.slice(0, cut)];
+      const j = c.indexOf('d3');
+      assert.equal(c[(j + 1) % c.length], 's');
+    }
   });
 });
 

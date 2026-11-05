@@ -940,7 +940,22 @@
     return tens * 10 + last;
   }
 
+  // ── 23차분 ──
+  // 러시아 농부 곱셈: 왼쪽은 반으로(나머지 버림), 오른쪽은 두 배로. 왼쪽이 홀수인 줄의 오른쪽을 더한다.
+  function peasantMultiply(a, b) {
+    const rows = [];
+    let x = a;
+    let y = b;
+    while (x >= 1) { rows.push({ x, y, keep: x % 2 === 1 }); x = Math.floor(x / 2); y *= 2; }
+    return { rows, sum: rows.filter((r) => r.keep).reduce((s, r) => s + r.y, 0) };
+  }
+  // 11~19끼리 곱하기: (a + b의 끝자리) × 10 + 끝자리끼리 곱
+  const teenMultiply = (a, b) => ({ left: a + (b % 10), right: (a % 10) * (b % 10), value: (a + (b % 10)) * 10 + (a % 10) * (b % 10) });
+  // 손가락 9단: n번째 손가락을 접으면 왼쪽 손가락 수가 십의 자리, 오른쪽이 일의 자리
+  const nineFingers = (n) => ({ tens: n - 1, ones: 10 - n, value: (n - 1) * 10 + (10 - n) });
+
   const api = {
+    peasantMultiply, teenMultiply, nineFingers,
     boardXor, boardFlipFor, fifthRoot,
     binaryBags, doomsday, hatCalls,
     leverDistance, COIN_G, longestRun,
