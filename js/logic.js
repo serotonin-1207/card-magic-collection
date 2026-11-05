@@ -884,7 +884,23 @@
   // 몬티 홀: 처음 고른 컵 pick, 공 car. 진행자는 빈 컵 하나를 연다. 바꾸면 이기는가?
   const montySwitchWins = (pick, car) => pick !== car;
 
+  // ── 19차분 ──
+  // 지렛대: 무게 m1을 받침점에서 d1에 두었을 때, m2를 어디에 두면 수평인가
+  const leverDistance = (m1, d1, m2) => (m1 * d1) / m2;
+  const COIN_G = { 500: 7.7, 100: 5.42, 50: 4.16, 10: 1.22 };
+  // 앞뒤(H/T) 줄에서 같은 것이 가장 길게 이어진 길이
+  function longestRun(seq) {
+    let best = 0;
+    let cur = 0;
+    for (let i = 0; i < seq.length; i++) {
+      cur = i && seq[i] === seq[i - 1] ? cur + 1 : 1;
+      best = Math.max(best, cur);
+    }
+    return best;
+  }
+
   const api = {
+    leverDistance, COIN_G, longestRun,
     twelveCoinPlan, twelveCoinDecode, twelveCoinOutcome, montySwitchWins,
     pentagram, wythoffSafe, wythoffMove, foldThickness,
     hanoi, mirrorPos,

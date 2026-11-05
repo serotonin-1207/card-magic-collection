@@ -26,6 +26,7 @@ import '../js/tricks-kf15.js';
 import '../js/tricks-kf16.js';
 import '../js/tricks-kf17.js';
 import '../js/tricks-kf18.js';
+import '../js/tricks-kf19.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1143,6 +1144,34 @@ check('열두 동전·몬티 홀·군중의 지혜·비들: 모든 경우 성립
     const counted = Object.entries(st).filter(([, o]) => o.k === 'card' && Math.abs(o.x - 0.6) < 1e-9).map(([k]) => k);
     assert.equal(counted.length, 4, id);
     assert.ok(!counted.includes('c2'), id);
+  });
+});
+
+check('지렛대·연속 길이·클래식 패스: 모든 경우 성립', () => {
+  // 지렛대: 양쪽 무게 × 거리가 같음, 앱 장면의 100원 자리도 계산과 같음
+  const g = L.COIN_G;
+  const d2 = L.leverDistance(g[500], 0.6, g[100]);
+  assert.ok(Math.abs(g[500] * 0.6 - g[100] * d2) < 1e-12);
+  const cl = TRICKS.find((x) => x.id === 'coin-lever');
+  const end = cl.kf.steps.at(-1).state;
+  assert.ok(Math.abs(g[500] * Math.abs(end.big.x) - g[100] * Math.abs(end.small.x)) < 1e-9);
+  assert.match(cl.effect, new RegExp(`"${(d2 * 10).toFixed(1)}cm"`));
+  // 연속: 30번 던져 같은 면이 4번 이상 이어질 확률 ≈ 0.90 (설명과 같음)
+  let d = [0, 1, 0, 0];
+  for (let i = 1; i < 30; i++) { const e = [0, 0, 0, 0]; for (let r = 1; r < 4; r++) { e[1] += d[r] / 2; if (r + 1 < 4) e[r + 1] += d[r] / 2; } d = e; }
+  const p4 = 1 - d.reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(p4 - 0.9) < 0.01, String(p4));
+  const ff = TRICKS.find((x) => x.id === 'fake-coin-flips');
+  const runs = ['ra', 'rb'].map((k) => Number(ff.kf.start[k].txt.match(/\d+/)[0]));
+  assert.ok(runs[0] >= 4 && runs[1] <= 3);
+  // 클래식 패스: 끝에 관객 카드가 덱 맨 위
+  ['classic-pass', 'hw-classic-pass'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps.at(-2).state;
+    const deck = Object.entries(st).filter(([, o]) => o.k === 'card' && Math.abs(o.x - st.u0.x) < 1e-9).sort((p, q) => q[1].y - p[1].y);
+    assert.equal(deck[0][0], 's', id);
+    const ys = deck.map(([, o]) => o.y.toFixed(3));
+    assert.equal(new Set(ys).size, ys.length, `${id}: 겹침`);
   });
 });
 
