@@ -33,6 +33,7 @@ import '../js/tricks-kf22.js';
 import '../js/tricks-kf23.js';
 import '../js/tricks-kf24.js';
 import '../js/tricks-kf25.js';
+import '../js/tricks-kf26.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1389,6 +1390,24 @@ check('공평한 휜 동전·심슨 역설·컬·핑키 카운트: 모든 경우
     const t = TRICKS.find((x) => x.id === id);
     const st = t.kf.steps.at(-1).state;
     assert.equal(Object.values(st).filter((o) => o.k === 'card' && o.z > 0.5).length, want, id);
+  });
+});
+
+check('포켓 인덱스·손수건 카드: 장면이 설명과 맞음', () => {
+  // 포켓 인덱스: 꺼낸 카드는 부른 카드이고, 설명의 "몇 번째"가 규칙과 맞음
+  const pi = TRICKS.find((x) => x.id === 'pocket-index');
+  const c = pi.kf.start.c;
+  assert.equal(c.id, '9H');
+  assert.match(pi.steps[1].text, /♥ 주머니의 9번째/);
+  const hp = TRICKS.find((x) => x.id === 'hw-pocket-index');
+  assert.equal(hp.kf.start.c.id, 'H8G');
+  assert.match(hp.steps[1].text, /가을\(7~9월\) 주머니의 2번째/); // 7·8·9월 중 8월은 둘째
+  // 손수건: 마지막에 관객 카드만 앞면, 덱은 그대로
+  ['card-through-hank', 'hw-through-hank'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps.at(-1).state;
+    const faces = Object.entries(st).filter(([, o]) => o.k === 'card' && o.face && !o.hide).map(([k]) => k);
+    assert.deepEqual(faces, ['s'], id);
   });
 });
 
