@@ -45,6 +45,7 @@ import '../js/tricks-kf34.js';
 import '../js/tricks-kf35.js';
 import '../js/tricks-kf36.js';
 import '../js/tricks-kf37.js';
+import '../js/tricks-kf38.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1716,11 +1717,49 @@ check('27장 마술·요세푸스·사물함: 모든 경우 성립', () => {
     for (let k = 1; k * k <= n; k++) sq.push(k * k);
     assert.deepEqual(L.lockers(n), sq, `n=${n}`);
   }
-  ['gergonne-27', 'hw-gergonne-27', 'dribble-force', 'hw-dribble-force'].forEach((id) => {
+  ['hw-gergonne-27', 'dribble-force', 'hw-dribble-force'].forEach((id) => {
     const t = TRICKS.find((x) => x.id === id);
     const ids = Object.values(t.kf.start).filter((o) => o.k === 'card').map((o) => o.id);
     assert.equal(new Set(ids).size, ids.length, id);
   });
+});
+
+check('피아노 마술·뷔퐁의 바늘·공 쌓아 떨어뜨리기: 모든 경우 성립', () => {
+  // 쌍 n개를 한 장씩 나누고 외톨이를 A에: A는 두 장씩 딱 떨어지고 B는 한 장 남는 것은 n이 홀수일 때뿐
+  for (let n = 1; n <= 15; n++) {
+    let a = 0;
+    let b = 0;
+    for (let i = 0; i < n; i++) { a += 1; b += 1; }
+    a += 1;
+    assert.deepEqual(L.pianoPiles(n), { a, b });
+    assert.equal(a % 2 === 0 && b % 2 === 1, n % 2 === 1, `n=${n}`);
+  }
+  ['piano-trick', 'hw-piano-trick'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const pairs = Object.keys(t.kf.start).filter((k) => /^p\d+a$/.test(k)).length;
+    assert.equal(pairs % 2, 1, id);
+  });
+  // 뷔퐁: 무작위로 떨어뜨려 걸칠 비율이 2/π에 가까운지
+  const r = L.seeded(38);
+  let hit = 0;
+  const N = 200000;
+  for (let i = 0; i < N; i++) {
+    const y = r() * 0.5;
+    const th = r() * Math.PI;
+    if (y <= 0.5 * Math.sin(th)) hit += 1;
+  }
+  assert.ok(Math.abs(hit / N - L.buffonP(1, 1)) < 0.005, String(hit / N));
+  assert.equal(L.stackBounce(1, 1), 1);
+  assert.ok(Math.abs(L.stackBounce(1e9, 1) - 9) < 1e-6);
+  assert.equal(L.stackBounce(600, 57).toFixed(0), '7');
+  ['charlier-cut', 'hw-charlier-cut', 'piano-trick', 'hw-piano-trick', 'ribbon-turnover', 'hw-ribbon-turnover'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const ids = Object.values(t.kf.start).filter((o) => o.k === 'card').map((o) => o.id);
+    assert.equal(new Set(ids).size, ids.length, id);
+  });
+  // 이번 차분 id·영문 이름이 앞선 마술과 겹치지 않는지
+  const ens = TRICKS.map((x) => x.en);
+  assert.equal(new Set(ens).size, ens.length, 'en 중복');
 });
 
 const P3D = await import('../src/proto3d.js');

@@ -1180,7 +1180,16 @@
     return flips.map((f, j) => j).filter((j) => j > 0 && flips[j] % 2 === 1);
   };
 
+  // ── 38차분 ──
+  // 피아노 마술: 쌍 n개를 나눠 놓고 외톨이를 A에 올린 뒤 각 더미 장수
+  const pianoPiles = (n) => ({ a: n + 1, b: n });
+  // 뷔퐁의 바늘: 길이 l 막대가 간격 d 줄에 걸칠 확률(l ≤ d)
+  const buffonP = (l, d) => (2 * l) / (Math.PI * d);
+  // 큰 공 위에 작은 공을 얹어 떨어뜨릴 때(탄성 충돌) 작은 공이 튀어 오르는 높이 배수
+  const stackBounce = (M, m) => ((3 * M - m) / (M + m)) ** 2;
+
   const api = {
+    stackBounce, pianoPiles, buffonP,
     gergonneRound, gergonnePlan, josephusOrder, josephus, lockers,
     fingerMult, DURER,
     invisibleMate,

@@ -12,6 +12,7 @@
   const on = (o = {}) => ({ hide: false, ...o });
 
   // ════════ 27장 마술(제르곤): 원하는 자리로 보내기 ════════
+  // 트럼프판은 tricks-more2.js(twenty-seven)에 있어 화투판만 둔다
   function gergonne({ id, title, en, hw, ids, n, unit, rounds }) {
     const plan = L0.gergonnePlan(n);
     const PL = ['맨 위', '가운데', '맨 아래'];
@@ -70,7 +71,6 @@
     };
     return hw ? hwT(t) : cardT(t);
   }
-  gergonne({ id: 'gergonne-27', title: '말한 수 번째에서 나오는 카드 (27장 마술)', en: 'Gergonne 27 Card Trick', ids: ['2C', '9H', 'KS', '4D', '7C', 'QH', '3S', 'JD', '6H'], n: 10, unit: '카드', rounds: [1, 0, 2] });
   gergonne({ id: 'hw-gergonne-27', title: '말한 수 번째에서 나오는 화투 (27장 마술)', en: 'Hwatu Gergonne 27', hw: true, ids: ['H1P', 'H4T', 'H9Q', 'H2Y', 'H7Y', 'H10P', 'H5Q', 'H11P', 'H6T'], n: 20, unit: '패', rounds: [2, 1, 0] });
 
   // ════════ 드리블 포스: 위 묶음의 바닥 ════════
