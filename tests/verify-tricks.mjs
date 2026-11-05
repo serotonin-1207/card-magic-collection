@@ -29,6 +29,7 @@ import '../js/tricks-kf18.js';
 import '../js/tricks-kf19.js';
 import '../js/tricks-kf20.js';
 import '../js/tricks-kf21.js';
+import '../js/tricks-kf22.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1259,6 +1260,50 @@ check('잘린 바둑판·클래식 포스·스트리퍼: 모든 경우 성립', 
     const st2 = t.kf.steps[1].state;
     const inDeck = Object.entries(st2).filter(([, o]) => o.k === 'card' && Math.abs(o.x - st2.d0.x) < 1e-9);
     assert.equal(inDeck.filter(([, o]) => (o.r || 0) % 360 === 180).map(([k]) => k).join(), 's', id);
+  });
+});
+
+check('악마의 바둑판·다섯제곱근·램지·외운 덱·탑 체인지: 모든 경우 성립', () => {
+  // 바둑판: 모든 배치(2^16) × 고른 칸(16)에서 하나만 뒤집으면 XOR이 고른 칸
+  for (let m = 0; m < 1 << 16; m += 7) {
+    const heads = Array.from({ length: 16 }, (_, i) => (m >> i) & 1);
+    for (let key = 0; key < 16; key++) {
+      const f = L.boardFlipFor(heads, key);
+      const after = heads.map((h, i) => (i === f ? 1 - h : h));
+      assert.equal(L.boardXor(after), key);
+    }
+  }
+  // 다섯제곱근: 10~99 모두, 자릿수 범위 설명도 맞음
+  const ranges = { 6: [10, 15], 7: [16, 25], 8: [26, 39], 9: [40, 63], 10: [64, 99] };
+  for (let n = 10; n <= 99; n++) {
+    assert.equal(L.fifthRoot(n ** 5), n);
+    const r = ranges[String(n ** 5).length];
+    assert.ok(n >= r[0] && n <= r[1], `${n}`);
+  }
+  // 램지: 6점 완전그래프의 모든 2색 칠하기(2^15)에 한 색 삼각형이 있고, 5점에는 없는 칠하기가 있다
+  const edges = (n) => { const e = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) e.push([i, j]); return e; };
+  const mono = (n, col) => {
+    const E = edges(n); const c = {}; E.forEach(([a, b], k) => { c[`${a},${b}`] = col[k]; });
+    const g = (a, b) => c[a < b ? `${a},${b}` : `${b},${a}`];
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let d = b + 1; d < n; d++) if (g(a, b) === g(b, d) && g(b, d) === g(a, d)) return true;
+    return false;
+  };
+  for (let m = 0; m < 1 << 15; m++) assert.ok(mono(6, Array.from({ length: 15 }, (_, k) => (m >> k) & 1)));
+  const pent = edges(5).map(([a, b]) => ((b - a === 1 || b - a === 4) ? 1 : 0));
+  assert.equal(mono(5, pent), false);
+  // 외운 화투: 4장씩 한 달, 번호 ÷ 4로 달을 찾음
+  const hm = TRICKS.find((x) => x.id === 'hw-memorized-deck');
+  Object.entries(hm.kf.start).filter(([k]) => /^c\d+$/.test(k)).forEach(([k, o]) => {
+    const i = Number(k.slice(1));
+    assert.equal(Number(o.id.match(/^H(\d+)/)[1]), Math.floor(i / 4) + 1);
+  });
+  // 탑 체인지: 끝에 손의 카드는 관객 카드, 덱 맨 위는 엉뚱한 카드
+  ['top-change', 'hw-top-change'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps.at(-1).state;
+    const deck = Object.entries(st).filter(([, o]) => o.k === 'card' && Math.abs(o.x - st.d0.x) < 1e-9).sort((p, q) => q[1].y - p[1].y);
+    assert.equal(deck[0][0], 'w', id);
+    assert.ok(st.s.face && Math.abs(st.s.x - st.d0.x) > 0.5, id);
   });
 });
 

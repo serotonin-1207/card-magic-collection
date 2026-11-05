@@ -927,7 +927,21 @@
     return calls;
   }
 
+  // ── 22차분 ──
+  // 악마의 바둑판: 앞면인 칸 번호를 모두 XOR한 값이 "가리키는 칸"
+  const boardXor = (heads) => heads.reduce((a, h, i) => (h ? a ^ i : a), 0);
+  // 조수가 뒤집을 칸: 지금 XOR을 원하는 칸 key로 바꾸는 칸
+  const boardFlipFor = (heads, key) => boardXor(heads) ^ key;
+  // 두 자리 수의 다섯제곱에서 원래 수 맞히기
+  function fifthRoot(N) {
+    const last = N % 10;
+    let tens = 1;
+    for (let t = 1; t <= 9; t++) if ((t * 10) ** 5 <= N) tens = t;
+    return tens * 10 + last;
+  }
+
   const api = {
+    boardXor, boardFlipFor, fifthRoot,
     binaryBags, doomsday, hatCalls,
     leverDistance, COIN_G, longestRun,
     twelveCoinPlan, twelveCoinDecode, twelveCoinOutcome, montySwitchWins,
