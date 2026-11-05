@@ -36,6 +36,7 @@ import '../js/tricks-kf25.js';
 import '../js/tricks-kf26.js';
 import '../js/tricks-kf27.js';
 import '../js/tricks-kf28.js';
+import '../js/tricks-kf29.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1479,6 +1480,37 @@ check('기름과 물·격자 확률·손가락 2진법·정사각형 세기: 모
     assert.equal(L.squaresInGrid(n), c);
   }
   assert.equal(L.squaresInGrid(8), 204);
+});
+
+check('리플 셔플 컨트롤·동전 탑 높이·양면 뒷면: 모든 경우 성립', () => {
+  // 리플: 어떤 떨어뜨리는 순서든 맨 위 k장(왼쪽 덩어리)은 그대로 맨 위, 전체 카드는 그대로 다 있음
+  const left = ['a', 'b', 'c', 'd', 'e'];
+  const right = ['v', 'w', 'x', 'y', 'z'];
+  for (let m = 0; m < 1 << 10; m++) {
+    const pat = Array.from({ length: 10 }, (_, i) => ((m >> i) & 1 ? 'L' : 'R'));
+    for (const k of [1, 2]) {
+      const out = L.riffle(left, right, pat, k);
+      assert.deepEqual(out.slice(0, k), left.slice(0, k));
+      assert.deepEqual([...out].sort(), [...left, ...right].sort());
+    }
+  }
+  ['riffle-keep', 'hw-riffle-keep'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps[1].state;
+    const deck = Object.entries(st).filter(([, o]) => o.k === 'card').sort((p, q) => q[1].y - p[1].y).map(([k]) => k);
+    assert.equal(deck[0], 't', id);
+    assert.equal(new Set(Object.values(st).filter((o) => o.k === 'card').map((o) => o.y.toFixed(3))).size, deck.length, `${id}: 겹침`);
+  });
+  // 동전 탑
+  assert.equal(L.stackCount(30, 500), 15);
+  assert.equal(L.stackCount(14.2, 100), 10);
+  // 양면 뒷면: 끝에 앞면 덱 속에서 뒷면인 것은 도구 한 장뿐
+  ['double-backer', 'hw-double-backer'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps.at(-1).state;
+    const backs = Object.entries(st).filter(([k, o]) => o.k === 'card' && !o.face && !o.hide).map(([k]) => k);
+    assert.deepEqual(backs, ['db'], id);
+  });
 });
 
 const P3D = await import('../src/proto3d.js');

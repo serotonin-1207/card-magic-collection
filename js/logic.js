@@ -1003,7 +1003,29 @@
   // 번갈아 놓인 카드를 두 더미로 번갈아 나누기
   const dealTwo = (cards) => [cards.filter((_, i) => i % 2 === 0), cards.filter((_, i) => i % 2 === 1)];
 
+  // ── 29차분 ──
+  // 동전 탑 높이(mm)로 개수: 동전 두께(mm)로 나눔. 500원 2.0, 100원 1.42, 50원 1.45, 10원 1.2
+  const COIN_MM = { 500: 2.0, 100: 1.42, 50: 1.45, 10: 1.2 };
+  const stackCount = (heightMm, kind) => Math.round(heightMm / COIN_MM[kind]);
+  // 리플 셔플: 두 덩어리를 아래에서부터 섞어 내려놓을 때, 맨 위 k장을 마지막에 놓으면 그대로 맨 위
+  function riffle(left, right, pattern, keepTop = 0) {
+    // left/right: 위→아래 순서. pattern: 아래부터 놓을 쪽('L'/'R') 순서. keepTop: 왼쪽 맨 위 k장을 마지막에
+    const L = [...left];
+    const R = [...right];
+    const out = [];
+    let i = 0;
+    while (L.length + R.length > keepTop) {
+      const side = pattern[i++ % pattern.length];
+      if (side === 'L' && L.length > keepTop) out.unshift(L.pop());
+      else if (R.length) out.unshift(R.pop());
+      else out.unshift(L.pop());
+    }
+    while (L.length) out.unshift(L.pop());
+    return out;
+  }
+
   const api = {
+    COIN_MM, stackCount, riffle,
     gridSafeProb, squaresInGrid, binaryFingers, dealTwo,
     mirrorImages, clockOverlaps, daysLater,
     vonNeumann, rate,
