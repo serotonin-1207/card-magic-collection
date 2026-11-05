@@ -993,7 +993,18 @@
   // 요일(0=일)에서 n일 뒤
   const daysLater = (w, n) => (((w + n) % 7) + 7) % 7;
 
+  // ── 28차분 ──
+  // 한 변 a인 정사각형 칸 바둑판에 지름 d인 동전을 던졌을 때 선에 닿지 않을 확률
+  const gridSafeProb = (a, d) => (d >= a ? 0 : ((a - d) / a) ** 2);
+  // n×n 격자 안 정사각형 개수(1×1부터 n×n까지)
+  const squaresInGrid = (n) => Array.from({ length: n }, (_, i) => (i + 1) ** 2).reduce((a, b) => a + b, 0);
+  // 손가락 2진법: 오른손 엄지부터 1, 2, 4, …, 512. 접힌(편) 손가락 목록
+  const binaryFingers = (n) => Array.from({ length: 10 }, (_, i) => ((n >> i) & 1) === 1);
+  // 번갈아 놓인 카드를 두 더미로 번갈아 나누기
+  const dealTwo = (cards) => [cards.filter((_, i) => i % 2 === 0), cards.filter((_, i) => i % 2 === 1)];
+
   const api = {
+    gridSafeProb, squaresInGrid, binaryFingers, dealTwo,
     mirrorImages, clockOverlaps, daysLater,
     vonNeumann, rate,
     bulgarianStep, bulgarianRun, petals,

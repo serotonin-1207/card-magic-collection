@@ -72,7 +72,7 @@ def feature_graphic():
     bold = ImageFont.truetype("C:/Windows/Fonts/malgunbd.ttf", 72)
     reg = ImageFont.truetype("C:/Windows/Fonts/malgun.ttf", 30)
     d.text((64, 150), "마술 모음", font=bold, fill=(243, 236, 221, 255))
-    d.text((68, 262), "화투·카드·동전·숫자 마술 384가지", font=reg, fill=BRASS)
+    d.text((68, 262), "화투·카드·동전·숫자 마술 394가지", font=reg, fill=BRASS)
     d.text((68, 308), "3D로 보고 비법까지 배웁니다", font=reg, fill=(171, 158, 180, 255))
     img.convert("RGB").save(STORE / "feature-graphic-1024x500.png")
 

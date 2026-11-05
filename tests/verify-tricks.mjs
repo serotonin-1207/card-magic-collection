@@ -35,6 +35,7 @@ import '../js/tricks-kf24.js';
 import '../js/tricks-kf25.js';
 import '../js/tricks-kf26.js';
 import '../js/tricks-kf27.js';
+import '../js/tricks-kf28.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1437,6 +1438,47 @@ check('시곗바늘 겹침·며칠 뒤 요일·거울 상·피크 컨트롤: 모
     const i = before.indexOf(t.marks[0]);
     assert.deepEqual(after, [...before.slice(i), ...before.slice(0, i)], id);
   });
+});
+
+check('기름과 물·격자 확률·손가락 2진법·정사각형 세기: 모든 경우 성립', () => {
+  // 번갈아 놓인 6장: 어떤 컷을 해도 두 더미가 한 색씩
+  const colors = ['R', 'B', 'R', 'B', 'R', 'B'];
+  for (let cut = 0; cut < 6; cut++) {
+    const order = [...colors.slice(cut), ...colors.slice(0, cut)];
+    L.dealTwo(order).forEach((p) => assert.equal(new Set(p).size, 1));
+  }
+  ['oil-water', 'hw-oil-water'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps.at(-1).state;
+    const isA = (cid) => (id === 'oil-water' ? /[HD]$/.test(cid) : /G$/.test(cid));
+    const left = Object.values(st).filter((o) => o.k === 'card' && o.x < 0).map((o) => isA(o.id));
+    const right = Object.values(st).filter((o) => o.k === 'card' && o.x > 0).map((o) => isA(o.id));
+    assert.equal(new Set(left).size, 1, id);
+    assert.equal(new Set(right).size, 1, id);
+    assert.notEqual(left[0], right[0]);
+  });
+  // 격자: 몬테카를로 대신 정확한 넓이 비율 확인(중심을 촘촘히 훑기)
+  const a = 3; const d = 2.4; let ok = 0; let all = 0;
+  for (let i = 0; i < 300; i++) for (let j = 0; j < 300; j++) {
+    const x = (i + 0.5) / 100; const y = (j + 0.5) / 100; all++;
+    if (x >= d / 2 && x <= a - d / 2 && y >= d / 2 && y <= a - d / 2) ok++;
+  }
+  assert.ok(Math.abs(ok / all - L.gridSafeProb(a, d)) < 0.005);
+  // 손가락 2진법: 0~1023 모두 한 가지 모양
+  const seen = new Set();
+  for (let n = 0; n < 1024; n++) {
+    const f = L.binaryFingers(n);
+    assert.equal(f.reduce((s, v, i) => s + (v ? 2 ** i : 0), 0), n);
+    seen.add(f.join());
+  }
+  assert.equal(seen.size, 1024);
+  // 정사각형: 직접 세기와 같음
+  for (let n = 1; n <= 8; n++) {
+    let c = 0;
+    for (let k = 1; k <= n; k++) for (let r = 0; r + k <= n; r++) for (let q = 0; q + k <= n; q++) c++;
+    assert.equal(L.squaresInGrid(n), c);
+  }
+  assert.equal(L.squaresInGrid(8), 204);
 });
 
 const P3D = await import('../src/proto3d.js');
