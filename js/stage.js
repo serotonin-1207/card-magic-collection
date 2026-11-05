@@ -129,7 +129,7 @@
       case 'cloth':
         return svg('0 0 40 40', `<rect x="1" y="1" width="38" height="38" rx="3" fill="${it.color || '#2f6fa8'}"/><path d="M1 13 H39 M1 27 H39 M13 1 V39 M27 1 V39" stroke="rgba(255,255,255,0.35)" stroke-width="1.6"/><rect x="1" y="1" width="38" height="38" rx="3" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="1.2"/>`);
       case 'bill':
-        return svg('0 0 92 42', '<rect x="1" y="1" width="90" height="40" rx="2" fill="#9fc3d8" stroke="#5f8aa3" stroke-width="1.2"/><circle cx="66" cy="21" r="11" fill="#c6dde9"/><text x="22" y="26" text-anchor="middle" font-size="11" font-weight="700" fill="#2f5a73">1000</text>');
+        return svg('0 0 92 42', `<rect x="1" y="1" width="90" height="40" rx="2" fill="${it.color || '#9fc3d8'}" stroke="rgba(0,0,0,0.25)" stroke-width="1.2"/><circle cx="66" cy="21" r="11" fill="rgba(255,255,255,0.4)"/><text x="24" y="26" text-anchor="middle" font-size="11" font-weight="700" fill="#2b2f3a">${escTxt(it.txt || '1000')}</text>`);
       default:
         return '';
     }

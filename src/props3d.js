@@ -89,21 +89,21 @@ function noteCanvas(txt, w, h) {
   return c;
 }
 
-function billCanvas() {
+function billCanvas(txt = '1000', color = '#9fc3d8') {
   const c = canvas(512, 240);
   const g = c.getContext('2d');
-  g.fillStyle = '#9fc3d8';
+  g.fillStyle = color;
   g.fillRect(0, 0, 512, 240);
   g.strokeStyle = '#5f8aa3';
   g.lineWidth = 8;
   g.strokeRect(8, 8, 496, 224);
-  g.fillStyle = '#c6dde9';
+  g.fillStyle = 'rgba(255,255,255,0.4)';
   g.beginPath();
   g.arc(370, 120, 64, 0, Math.PI * 2);
   g.fill();
-  g.fillStyle = '#2f5a73';
+  g.fillStyle = '#2b2f3a';
   g.font = '700 72px "Gowun Batang", serif';
-  g.fillText('1000', 60, 146);
+  g.fillText(txt, 60, 146);
   return c;
 }
 
@@ -235,8 +235,8 @@ export function buildProp(spec, keep, texture) {
       break;
     }
     case 'bill': {
-      const edge = mat({ color: '#9fc3d8' });
-      add(new Mesh(keep(new BoxGeometry(0.7, 0.004, 0.33)), [edge, edge, mat({ map: texture(billCanvas()) }), edge, edge, edge]));
+      const edge = mat({ color: spec.color || '#9fc3d8' });
+      add(new Mesh(keep(new BoxGeometry(0.7, 0.004, 0.33)), [edge, edge, mat({ map: texture(billCanvas(spec.txt, spec.color)) }), edge, edge, edge]));
       break;
     }
     default:

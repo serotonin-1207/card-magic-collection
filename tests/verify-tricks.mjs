@@ -13,6 +13,7 @@ import '../js/tricks-kf2.js';
 import '../js/tricks-kf3.js';
 import '../js/tricks-kf4.js';
 import '../js/tricks-kf5.js';
+import '../js/tricks-kf6.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -702,6 +703,24 @@ check('부르는 달로 컷·달력 세로 네 칸·제곱근·언제나 9: 모�
     const diff = Math.abs((10 * a + b) - (10 * b + a));
     assert.equal(String(diff).split('').reduce((s, c) => s + Number(c), 0), 9);
   }
+});
+
+check('짝짓기·숫자 삼각형·11 곱하기·가우스·구멍과 동전: 모든 경우 성립', () => {
+  const kq = ['KS', 'KH', 'KC', 'KD', 'QS', 'QH', 'QC', 'QD'];
+  for (let a = 0; a < 8; a++) L.fourPiles(L.cut(kq, a)).forEach((p) => assert.equal(L.suitOf(p[0]), L.suitOf(p[1])));
+  for (let t = 0; t < 20000; t++) {
+    const d = Array.from({ length: 5 }, () => Math.floor(rng() * 10));
+    const r = L.digitTriangle(d);
+    assert.equal(r.bottom, r.quick);
+  }
+  for (let n = 10; n <= 99; n++) assert.equal(L.times11(n), n * 11);
+  for (let a = 1; a <= 60; a++) for (let b = a; b <= 120; b++) {
+    let s = 0;
+    for (let k = a; k <= b; k++) s += k;
+    assert.equal(L.gaussSum(a, b), s);
+  }
+  // 100원(지름 24mm) 구멍을 접어 편 틈은 둘레의 절반, 500원 지름은 26.5mm
+  assert.ok((Math.PI * 24) / 2 > 26.5);
 });
 
 const P3D = await import('../src/proto3d.js');

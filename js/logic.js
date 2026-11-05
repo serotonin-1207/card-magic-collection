@@ -518,7 +518,26 @@
     return tens * 10 + (N > mid ? cand[1] : cand[0]);
   }
 
+  // ── 숫자 마술 7 ───────────────────────────
+  // 왕과 왕비의 결혼: 무늬가 같은 순서로 두 번 반복된 8장을 아무리 컷해도, 네 더미에 돌려 놓으면 더미마다 같은 무늬
+  const fourPiles = (deck) => [0, 1, 2, 3].map((j) => deck.filter((_, i) => i % 4 === j));
+  // 숫자 삼각형: 다섯 숫자의 이웃끼리 더해 끝자리만 남기기를 네 번 하면 맨 아래 = (a + 4b + 6c + 4d + e)의 끝자리
+  function digitTriangle(d) {
+    let row = d.slice();
+    const rows = [row];
+    while (row.length > 1) {
+      row = row.slice(1).map((v, i) => (row[i] + v) % 10);
+      rows.push(row);
+    }
+    return { rows, bottom: row[0], quick: (d[0] + 4 * d[1] + 6 * d[2] + 4 * d[3] + d[4]) % 10 };
+  }
+  // 가우스의 덧셈: a부터 b까지의 합
+  const gaussSum = (a, b) => ((a + b) * (b - a + 1)) / 2;
+  // 두 자리 수 × 11: 두 숫자 사이에 두 숫자의 합을 끼운다 (받아올림 주의)
+  const times11 = (n) => { const a = Math.floor(n / 10), b = n % 10; return a * 100 + (a + b) * 10 + b; };
+
   const api = {
+    fourPiles, digitTriangle, gaussSum, times11,
     cutToMonth, calendarColumn, squareRoot,
     sixteen, missingMonth, phoneCalc, forceMatrix,
     threeDice, oddHand, LO_SHU,
