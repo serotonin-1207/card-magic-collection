@@ -613,7 +613,60 @@
   // 떨어지는 지폐: 길이 cm만큼 떨어지는 데 걸리는 시간(초)
   const fallTime = (cm) => Math.sqrt((2 * cm) / 980);
 
+  // ── 10차 ───────────────────────────────────
+  // 도미노 사슬: 0~4 도미노 15개 중 한 개(a|b)를 몰래 빼면, 나머지로 만든 사슬의 두 끝은 반드시 a와 b
+  const dominoSet = (n) => { const t = []; for (let a = 0; a <= n; a++) for (let b = a; b <= n; b++) t.push([a, b]); return t; };
+  function dominoChain(tiles) {
+    // 오일러 경로(히어홀저)로 사슬을 하나 만든다. 이어 붙일 수 없으면 null
+    const adj = new Map();
+    tiles.forEach(([a, b], i) => { [a, b].forEach((v) => adj.has(v) || adj.set(v, [])); adj.get(a).push(i); if (a !== b) adj.get(b).push(i); });
+    const deg = (v) => tiles.reduce((s, [a, b]) => s + (a === v) + (b === v), 0);
+    const odd = [...adj.keys()].filter((v) => deg(v) % 2);
+    if (odd.length !== 0 && odd.length !== 2) return null;
+    const used = new Set();
+    const stack = [[odd.length ? Math.min(...odd) : tiles[0][0], null]];
+    const out = [];
+    while (stack.length) {
+      const [v] = stack[stack.length - 1];
+      const list = adj.get(v);
+      while (list.length && used.has(list[list.length - 1])) list.pop();
+      if (!list.length) { out.push(stack.pop()); continue; }
+      const i = list.pop();
+      used.add(i);
+      const [a, b] = tiles[i];
+      stack.push([a === v ? b : a, i]);
+    }
+    if (used.size !== tiles.length) return null;
+    // out은 끝에서부터 쌓였다: 이어진 숫자 순서와 쓰인 도미노
+    const path = out.reverse();
+    return path.slice(1).map(([v, i], k) => [path[k][0], v]);
+  }
+  // 동전 삼각형 뒤집기: 위에서 1·2·3·4개 줄인 삼각형을 동전 3개만 옮겨 거꾸로 만든다
+  function coinTriangle() {
+    const h = Math.sqrt(3) / 2;
+    const at = [];
+    for (let r = 0; r < 4; r++) for (let i = 0; i <= r; i++) at.push([i - r / 2, r * h]);
+    const moves = [[0, [0, 4 * h]], [6, [-1.5, h]], [9, [1.5, h]]];
+    const after = at.map((p, i) => { const m = moves.find(([k]) => k === i); return m ? m[1] : p; });
+    return { start: at, moves, after, h };
+  }
+  // 직감으로 나누기: deck은 위에서부터 카드 색 목록, choices는 관객이 장마다 고른 쪽('L'|'R').
+  // 처음 리더는 왼쪽 A·오른쪽 B, half장을 나눈 뒤 새 리더를 왼쪽 B·오른쪽 A로 놓는다.
+  // 각 줄을 [리더, 그 아래 카드들] 묶음으로 돌려준다.
+  function intuitionSplit(deck, choices, half) {
+    const col = { L: [{ leader: 'A', cards: [] }], R: [{ leader: 'B', cards: [] }] };
+    deck.forEach((c, i) => {
+      if (i === half) { col.L.push({ leader: 'B', cards: [] }); col.R.push({ leader: 'A', cards: [] }); }
+      col[choices[i]].at(-1).cards.push(c);
+    });
+    const match = (segs) => segs.every((s) => s.cards.every((c) => c === s.leader));
+    // 오른쪽 줄은 두 리더의 자리를 바꿔 펼친다
+    const swapped = col.R.map((s, k) => ({ leader: col.R[1 - k].leader, cards: s.cards }));
+    return { col, leftOk: match(col.L), rightOk: match(swapped), rightAsDealt: match(col.R) };
+  }
+
   const api = {
+    dominoSet, dominoChain, coinTriangle, intuitionSplit,
     outFaro, faroPeriod, crimpLocate, digitRoot, russiaNumber, fallTime,
     clockTap, doubleUndercut,
     kruskalPathBy, kruskalDeckBy, hwKruskalValue, binaryQuestions, touchCode,

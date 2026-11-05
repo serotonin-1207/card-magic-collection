@@ -17,6 +17,7 @@ import '../js/tricks-kf6.js';
 import '../js/tricks-kf7.js';
 import '../js/tricks-kf8.js';
 import '../js/tricks-kf9.js';
+import '../js/tricks-kf10.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -799,6 +800,33 @@ check('파로·구부린 카드·러시아·떨어지는 지폐: 8장은 3번, 5
   }
   for (let n = 1; n <= 10; n++) assert.equal(L.russiaNumber(n), 4);
   assert.ok(L.fallTime(6.8) < 0.2);
+});
+
+check('도미노·동전 삼각형·느낌대로 나누기: 어느 도미노를 빼도 사슬 끝은 그 두 숫자, 세 개만 옮기면 뒤집힘, 어떻게 나눠도 모두 맞음', () => {
+  const set = L.dominoSet(4);
+  assert.ok(L.dominoChain(set));
+  set.filter(([a, b]) => a !== b).forEach(([a, b]) => {
+    const rest = set.filter(([x, y]) => !(x === a && y === b));
+    // 이어 붙이는 순서를 여러 가지로 섞어 보아도 끝은 늘 a와 b
+    for (let s = 1; s <= 30; s++) {
+      const c = L.dominoChain(L.shuffle(rest, L.seeded(s)));
+      assert.equal(c.length, rest.length);
+      for (let k = 1; k < c.length; k++) assert.equal(c[k - 1][1], c[k][0]);
+      assert.deepEqual([c[0][0], c.at(-1)[1]].sort(), [a, b].sort());
+    }
+  });
+  const tri = L.coinTriangle();
+  const key = ([x, y]) => `${x.toFixed(3)},${(y / tri.h).toFixed(3)}`;
+  const inverted = [];
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 4 - r; i++) inverted.push([i - (3 - r) / 2, (r + 1) * tri.h]);
+  assert.deepEqual(tri.after.map(key).sort(), inverted.map(key).sort());
+  assert.equal(tri.moves.length, 3);
+  for (let mask = 0; mask < 256; mask++) {
+    const deck = [...'AAAABBBB'];
+    const ch = deck.map((_, i) => (mask >> i) & 1 ? 'R' : 'L');
+    const r = L.intuitionSplit(deck, ch, 4);
+    assert.ok(r.leftOk && r.rightOk, `나누기 ${ch.join('')}`);
+  }
 });
 
 const P3D = await import('../src/proto3d.js');
