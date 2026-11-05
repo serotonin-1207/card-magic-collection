@@ -22,6 +22,7 @@ import '../js/tricks-kf11.js';
 import '../js/tricks-kf12.js';
 import '../js/tricks-kf13.js';
 import '../js/tricks-kf14.js';
+import '../js/tricks-kf15.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -968,6 +969,52 @@ check('동전 짝짓기·벤포드·틸트: 모든 경우 성립', () => {
     const st = t.kf.steps[2].state; // 꽂은 직후
     const deck = Object.entries(st).filter(([, o]) => o.k === 'card' && Math.abs(o.x - st.w.x) < 1e-9).sort((a, b) => b[1].y - a[1].y).map(([k]) => k);
     assert.deepEqual(deck.slice(0, 2), ['w', 's'], id);
+  });
+});
+
+check('페니의 게임·100 근처 곱셈·슬립 포스: 모든 경우 성립', () => {
+  const seqs = ['HHH', 'HHT', 'HTH', 'HTT', 'THH', 'THT', 'TTH', 'TTT'];
+  // 콘웨이 계산을 직접 던지기(앞뒤 24번까지 모든 경우)와 비교
+  const brute = (a, b) => {
+    let pa = 0;
+    let pb = 0;
+    const go = (s, p) => {
+      if (s.endsWith(a)) { pa += p; return; }
+      if (s.endsWith(b)) { pb += p; return; }
+      if (s.length >= 24) return;
+      go(s + 'H', p / 2); go(s + 'T', p / 2);
+    };
+    go('', 1);
+    return pb / (pa + pb);
+  };
+  seqs.forEach((a) => {
+    const b = L.penneyCounter(a);
+    assert.notEqual(a, b);
+    const p = L.penneyWin(a, b);
+    assert.ok(p >= 2 / 3 - 1e-12, `${a}→${b}: ${p}`);
+    assert.ok(Math.abs(p - brute(a, b)) < 2e-3, `${a}→${b}`);
+  });
+  // 앱 장면: 마술사 순서가 관객 순서보다 먼저 나온다
+  const pg = TRICKS.find((x) => x.id === 'penney-game');
+  const flips = Object.entries(pg.kf.start).filter(([k]) => /^f\d$/.test(k)).map(([, o]) => (o.face ? 'H' : 'T')).join('');
+  const me = L.penneyCounter('HHT');
+  assert.ok(flips.endsWith(me) && !flips.includes('HHT') && flips.indexOf(me) === flips.length - 3);
+  // 91~99 두 수의 곱을 모두 (90×90은 뒤 두 자리가 100이라 받아올림)
+  for (let a = 91; a <= 99; a++) for (let b = 91; b <= 99; b++) {
+    const r = L.nearHundred(a, b);
+    assert.equal(r.value, a * b);
+    assert.ok(r.right < 100);
+  }
+  const nh = TRICKS.find((x) => x.id === 'near-hundred');
+  assert.ok(nh.effect.includes(String(97 * 96)));
+  // 슬립 포스: 위 덩어리를 들어낸 뒤 아래 덩어리 맨 위는 처음 맨 위 카드
+  ['slip-force', 'hw-slip-force'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps[2].state;
+    const lower = Object.entries(st).filter(([, o]) => o.k === 'card' && Math.abs(o.x - st.f.x) < 1e-9).sort((p, q) => q[1].y - p[1].y);
+    assert.equal(lower[0][0], 'f', id);
+    const ys = lower.map(([, o]) => o.y.toFixed(3));
+    assert.equal(new Set(ys).size, ys.length, `${id}: 겹친 카드`);
   });
 });
 

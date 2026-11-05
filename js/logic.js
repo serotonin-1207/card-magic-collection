@@ -792,7 +792,31 @@
   const benford = (d) => Math.log10(1 + 1 / d);
   const leadDigit = (x) => Number(String(x).replace(/[^1-9]/g, '')[0]);
 
+  // ── 15차분 ──
+  // 페니의 게임: 동전 앞(H)·뒤(T) 세 개짜리 순서 a, b 중 b가 먼저 나올 확률(콘웨이 방법)
+  function penneyCorr(x, y) {
+    let s = 0;
+    for (let k = 1; k <= x.length; k++) if (x.slice(x.length - k) === y.slice(0, k)) s += 2 ** (k - 1);
+    return s;
+  }
+  function penneyWin(a, b) {
+    const pb = penneyCorr(a, a) - penneyCorr(a, b);
+    const pa = penneyCorr(b, b) - penneyCorr(b, a);
+    return pb / (pa + pb);
+  }
+  // 상대가 a를 고르면: a의 둘째를 뒤집은 것 + a의 첫째·둘째
+  const penneyCounter = (a) => (a[1] === 'H' ? 'T' : 'H') + a.slice(0, 2);
+  // 100 가까운 두 수의 곱: 100에서 모자란 수 da, db로 (a - db)와 da × db를 붙인다
+  function nearHundred(a, b) {
+    const da = 100 - a;
+    const db = 100 - b;
+    const left = a - db;
+    const right = da * db;
+    return { da, db, left, right, value: left * 100 + right };
+  }
+
   const api = {
+    penneyCorr, penneyWin, penneyCounter, nearHundred,
     coinPairMove, coinPairs, benford, leadDigit,
     nimSum, nimMove, balancedTernary, birthdayProb,
     bachetObjects, bachetDecode, findHeavy, coinOverhang, DEBRUIJN, deBruijnFind,
