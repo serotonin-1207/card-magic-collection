@@ -42,6 +42,7 @@ import '../js/tricks-kf31.js';
 import '../js/tricks-kf32.js';
 import '../js/tricks-kf33.js';
 import '../js/tricks-kf34.js';
+import '../js/tricks-kf35.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1650,6 +1651,29 @@ check('내려놓고 덮기·해적 금화·50 근처 제곱: 모든 경우 성�
     assert.ok(yes >= Math.ceil(n / 2), `${n}명`);
   }
   for (let n = 41; n <= 59; n++) assert.equal(L.square50(n).value, n * n);
+});
+
+check('보이지 않는 덱 짝: 모든 카드가 서로 짝(되돌리면 자기 자신)', () => {
+  const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  const cards = ranks.flatMap((r) => ['S', 'H', 'D', 'C'].map((s) => r + s));
+  cards.forEach((c) => {
+    const m = L.invisibleMate(c);
+    assert.ok(cards.includes(m), `${c} → ${m}`);
+    assert.equal(L.invisibleMate(m), c, c);
+    assert.notEqual(m, c);
+  });
+  assert.equal(new Set(cards.map(L.invisibleMate)).size, 52);
+  const hw = L.hwatuDeck();
+  hw.forEach((c) => {
+    const m = L.invisibleMate(c);
+    assert.ok(hw.includes(m), `${c} → ${m}`);
+    assert.equal(L.invisibleMate(m), c);
+  });
+  ['invisible-deck', 'hw-invisible-deck'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const ids = Object.values(t.kf.start).filter((o) => o.k === 'card').map((o) => o.id);
+    assert.equal(new Set(ids).size, ids.length, id);
+  });
 });
 
 const P3D = await import('../src/proto3d.js');

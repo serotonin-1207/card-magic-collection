@@ -1125,7 +1125,29 @@
   // 50 근처 제곱: (50 + a)² = (25 + a) × 100 + a²
   const square50 = (n) => { const a = n - 50; return { a, left: 25 + a, right: a * a, value: (25 + a) * 100 + a * a }; };
 
+  // ── 35차분 ──
+  // 보이지 않는 덱의 짝: 숫자 합이 13(K는 짝 없이 K끼리), 무늬는 ♠↔♦, ♣↔♥. 화투는 달 합이 13.
+  function invisibleMate(id) {
+    const h = /^H(\d+)([A-Z])$/.exec(id);
+    if (h) {
+      // 같은 달 안에서의 순서(0~3)를 지키며 달만 13 − 달로
+      const deck = hwatuDeck();
+      const month = (c) => Number(/^H(\d+)/.exec(c)[1]);
+      const m0 = month(id);
+      const k = deck.filter((c) => month(c) === m0).indexOf(id);
+      return deck.filter((c) => month(c) === 13 - m0)[k];
+    }
+    const m = /^(10|[2-9AJQK])([SHDC])$/.exec(id);
+    const vals = { A: 1, J: 11, Q: 12, K: 13 };
+    const names = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' };
+    const v = vals[m[1]] || Number(m[1]);
+    const suit = { S: 'D', D: 'S', C: 'H', H: 'C' }[m[2]];
+    const mv = v === 13 ? 13 : 13 - v;
+    return `${names[mv] || mv}${suit}`;
+  }
+
   const api = {
+    invisibleMate,
     dealStop, pirates, square50,
     pegTriangle, reverseAdd, collatz,
     oneWeighing, dayOfYear,
