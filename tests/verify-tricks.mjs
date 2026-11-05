@@ -31,6 +31,7 @@ import '../js/tricks-kf20.js';
 import '../js/tricks-kf21.js';
 import '../js/tricks-kf22.js';
 import '../js/tricks-kf23.js';
+import '../js/tricks-kf24.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1327,6 +1328,37 @@ check('농부 곱셈·손가락 9단·10대 곱셈·짧은 카드: 모든 경우
       assert.equal(c[(j + 1) % c.length], 's');
     }
   });
+});
+
+check('불가리아 솔리테어·장미 꽃잎·밑장 빼기·스벵갈리: 모든 경우 성립', () => {
+  // 15개의 모든 나누기(176가지)가 1·2·3·4·5로 끝남
+  const parts = [];
+  const gen = (left, max, cur) => { if (!left) { parts.push(cur); return; } for (let k = Math.min(left, max); k >= 1; k--) gen(left - k, k, [...cur, k]); };
+  gen(15, 15, []);
+  assert.equal(parts.length, 176);
+  parts.forEach((p) => assert.deepEqual(L.bulgarianRun(p).end, [1, 2, 3, 4, 5], p.join()));
+  const bs = TRICKS.find((x) => x.id === 'bulgarian-solitaire');
+  assert.ok(bs.show.at(-2).say.endsWith('1, 2, 3, 4, 5'));
+  // 장미 꽃잎: 주사위 5개의 모든 경우(7776)에서 정의대로
+  for (let m = 0; m < 6 ** 5; m++) {
+    const d = Array.from({ length: 5 }, (_, i) => Math.floor(m / 6 ** i) % 6 + 1);
+    assert.equal(L.petals(d), d.filter((v) => v === 3).length * 2 + d.filter((v) => v === 5).length * 4);
+  }
+  // 밑장 빼기: 마술사 몫은 처음 맨 아래 카드
+  ['bottom-deal', 'hw-bottom-deal'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const s0 = t.kf.start;
+    const lowest = Object.entries(s0).filter(([, o]) => o.k === 'card').sort((p, q) => p[1].y - q[1].y)[0][0];
+    const end = t.kf.steps.at(-1).state;
+    assert.equal(lowest, 'b');
+    assert.ok(end.b.face && Math.abs(end.b.x - 0.5) < 1e-9, id);
+  });
+  // 스벵갈리: 멈춘 자리에서 나온 카드는 짧은 카드(같은 카드)
+  const sv = TRICKS.find((x) => x.id === 'svengali-deck');
+  const last = sv.kf.steps.at(-1).state;
+  const shown = Object.entries(last).filter(([, o]) => o.k === 'card' && o.face && Math.abs(o.x - 0.4) < 1e-9);
+  assert.equal(shown.length, 1);
+  assert.ok(shown[0][1].id.startsWith('QH'));
 });
 
 const P3D = await import('../src/proto3d.js');

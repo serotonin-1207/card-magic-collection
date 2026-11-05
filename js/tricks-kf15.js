@@ -25,7 +25,7 @@
     // 위 덩어리를 오른쪽으로 들어 올린다(지팡이 카드 f는 남는다)
     const lifted = Object.fromEntries(upper.map((nm, i) => [nm, { x: UX, z: -0.05, y: 0.25 + (upper.length - 1 - i) * dy }]));
     const slipped = { f: { y: yAt(half) + dy } };
-    objs.thumb = note('왼손 손가락이 맨 위 카드를 붙잡음', DX, -0.5, { w: 0.95, h: 0.2 });
+    objs.thumb = note(`왼손 손가락이 맨 위 ${unit}를 붙잡음`, DX, -0.5, { w: 0.95, h: 0.2 });
     objs.pre = note(`맨 위 = ${nameKo(force)}`, 0.6, 0.55, { w: 0.6, h: 0.2 });
     const t = {
       id, title, en,
@@ -43,7 +43,7 @@
         { say: '예언과 같습니다.', at: {}, hl: ['f'], label: [[0, 0.75, `예언: ${nameKo(force)}`]] },
       ],
       steps: [
-        { t: '맨 위 카드를 알아 둡니다',
+        { t: `맨 위 ${unit}를 알아 둡니다`,
           text: `섞은 뒤 맨 위 ${unit}를 몰래 봐 두고(예를 들어 가지런히 하면서 아래에서 슬쩍), 그 ${unit}를 예언으로 적습니다.`,
           frames: [{ say: '맨 위를 알아 둠', at: { pre: on(), f: { face: true } }, secret: ['f', 'pre'] }] },
         { t: '훑어 내리다 멈춥니다',
@@ -52,7 +52,7 @@
         { t: '위 덩어리만 빼냅니다',
           text: `오른손으로 멈춘 자리 위쪽 덩어리를 오른쪽으로 들어 올립니다. 그 순간 왼손 검지와 가운뎃손가락 끝으로 덩어리 맨 위 ${unit}를 눌러 붙잡으면, 그 ${unit}만 미끄러져 아래 덩어리 위에 남습니다.`,
           tip: `오른손은 빠르지 않게, 그러나 멈추지 않고 한 번에 당기세요. 손가락 끝이 ${unit}에 살짝만 닿아야 위 덩어리가 걸리지 않습니다.`,
-          frames: [{ say: '맨 위 카드만 남음', at: { thumb: on(), ...lifted, ...slipped }, secret: ['f', 'thumb'] }] },
+          frames: [{ say: `맨 위 ${unit}만 남음`, at: { thumb: on(), ...lifted, ...slipped }, secret: ['f', 'thumb'] }] },
         { t: '관객에게 가져가게 합니다',
           text: `아래 덩어리 맨 위의 ${unit}를 관객이 직접 가져가 보게 하고, 예언을 펼칩니다.`,
           frames: [{ say: '예언과 같음', at: { thumb: { hide: true }, f: { x: 0, z: 0.45, y: 0.04, face: true } }, hl: ['f'] }] },

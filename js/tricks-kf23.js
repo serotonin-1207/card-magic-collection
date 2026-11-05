@@ -41,9 +41,9 @@
         { say: '다시 붙었습니다!', at: { L: { closed: false }, R: { x: 0.55, closed: false }, a: on({ y: 0.3 }) }, hl: ['a'] },
       ],
       steps: [
-        { t: '똑같은 카드를 접어 숨깁니다',
+        { t: `똑같은 ${unit}를 접어 숨깁니다`,
           text: `두 번째 ${unit}를 반, 또 반으로 접어 손톱만 하게 만들어 왼손 손가락 안쪽에 숨겨 둡니다.`,
-          frames: [{ say: '접은 카드', at: { fold: on(), dup: on({ x: -0.55, z: 0.25, y: 0.29 }) }, secret: ['dup', 'fold'] }] },
+          frames: [{ say: `접은 ${unit}`, at: { fold: on(), dup: on({ x: -0.55, z: 0.25, y: 0.29 }) }, secret: ['dup', 'fold'] }] },
         { t: '찢어서 접어 겹칩니다',
           text: `보여 주는 ${unit}를 반으로 찢고, 겹쳐서 또 찢습니다. 조각들을 겹쳐 반으로 접어, 숨겨 둔 뭉치와 비슷한 크기로 만듭니다.`,
           frames: [{ say: '찢기', at: { fold: { hide: true }, ...torn }, secret: ['dup'] }] },
@@ -53,8 +53,8 @@
           frames: [{ say: '바꾸기', at: { p0: { hide: true }, p1: { hide: true }, p2: { hide: true }, L: { closed: true }, R: { x: -0.2, closed: true } }, secret: ['dup'] }, { say: '복원', at: { L: { closed: false }, R: { x: 0.55, closed: false }, dup: { hide: true }, a: on({ y: 0.3 }) }, hl: ['a'] }] },
       ],
       marks: ['a'],
-      labels3d: [{ id: 'a', text: '두 번째 카드' }],
-      mistakes: ['복원한 카드를 바로 덱에 섞으면 같은 카드가 두 장이 됩니다. 덱에서 원래 한 장을 미리 빼 두세요.', '찢은 조각이 바닥에 떨어지면 끝입니다. 조각은 꼭 쥐고 있으세요.'],
+      labels3d: [{ id: 'a', text: `두 번째 ${unit}` }],
+      mistakes: [`복원한 ${unit}를 바로 덱에 섞으면 같은 ${unit}가 두 장이 됩니다. 덱에서 원래 한 장을 미리 빼 두세요.`, '찢은 조각이 바닥에 떨어지면 끝입니다. 조각은 꼭 쥐고 있으세요.'],
       patter: '"찢어진 마음도 다시 붙습니다."',
     };
     return hw ? hwT(t) : cardT(t);
@@ -71,7 +71,7 @@
     const objs = {};
     ids.forEach((c, i) => { objs[`d${i}`] = { k: 'card', id: c, x: DX, z: 0.05, y: 0.008 + (n - i) * dy, face: false }; });
     objs.s = { k: 'card', id: sel, x: 0.8, z: 0.45, y: 0.008, face: true };
-    objs.k = note('짧은 카드 (1mm 잘라 냄)', DX, -0.55, { w: 0.8, h: 0.2 });
+    objs.k = note(`짧은 ${unit} (1mm 잘라 냄)`, DX, -0.55, { w: 0.8, h: 0.2 });
     // 관객 카드는 짧은 카드 바로 아래(위에서 다섯째)로
     const put = { s: { x: DX, z: 0.05, y: 0.008 + (n - keyAt - 0.5) * dy, face: false } };
     const cutAbove = Object.fromEntries(ids.slice(0, keyAt + 1).map((_, i) => [`d${i}`, { x: DX + 0.6 }]));
@@ -90,21 +90,21 @@
         { say: `바로 아래가 당신의 ${unit}입니다!`, at: { s: { x: 0.8, z: 0.45, y: 0.05, face: true } }, hl: ['s'] },
       ],
       steps: [
-        { t: '짧은 카드를 맨 아래에',
+        { t: `짧은 ${unit}를 맨 아래에`,
           text: `한 장의 짧은 끝을 가위로 1mm 잘라 둡니다. 공연할 때는 그 ${unit}를 맨 아래에 둡니다. 관객 ${unit}를 맨 위에 올리고 컷하면, 짧은 ${unit} 바로 아래에 관객 ${unit}가 오게 됩니다.`,
-          frames: [{ say: '짧은 카드 아래', at: { k: on(), ...put }, secret: ['s', `d${keyAt}`, 'k'] }] },
+          frames: [{ say: `짧은 ${unit} 아래`, at: { k: on(), ...put }, secret: ['s', `d${keyAt}`, 'k'] }] },
         { t: '컷은 몇 번이든 괜찮습니다',
           text: '한 번에 떼어 올리는 컷은 순서를 빙 돌릴 뿐이라, 두 장이 붙은 관계는 그대로입니다. 관객이 몇 번이고 컷하게 하세요(섞기는 안 됩니다).',
-          tip: '짧은 카드는 오래 쓰면 모서리가 닳아 걸리는 느낌이 약해집니다. 새 덱으로 만들어 두세요.',
+          tip: `짧은 ${unit}는 오래 쓰면 모서리가 닳아 걸리는 느낌이 약해집니다. 새 덱으로 만들어 두세요.`,
           frames: [{ say: '컷해도 붙어 있음', at: { k: { hide: true } }, secret: ['s'] }] },
         { t: '넘겨서 멈춘 곳을 가릅니다',
           text: `덱을 왼손에 쥐고 오른손 엄지로 짧은 끝 모서리를 천천히 넘기면 짧은 ${unit}에서 "탁" 걸립니다. 거기서 갈라 아래 덩어리 맨 위를 뒤집습니다.`,
-          frames: [{ say: '탁', at: cutAbove }, { say: '관객 카드', at: { s: { x: 0.8, z: 0.45, y: 0.05, face: true } }, hl: ['s'] }] },
+          frames: [{ say: '탁', at: cutAbove }, { say: `관객 ${unit}`, at: { s: { x: 0.8, z: 0.45, y: 0.05, face: true } }, hl: ['s'] }] },
       ],
       marks: ['s'],
-      labels3d: [{ id: 's', text: '짧은 카드 아래' }],
+      labels3d: [{ id: 's', text: `짧은 ${unit} 아래` }],
       mistakes: ['관객이 리플 셔플을 하면 두 장이 떨어집니다. "컷만" 하게 하세요.', '너무 많이 자르면 눈으로 보입니다. 1mm면 충분합니다.'],
-      patter: '"카드가 저를 부르는 소리가 들립니다. 탁!"',
+      patter: `"${unit}가 저를 부르는 소리가 들립니다. 탁!"`,
     };
     return hw ? hwT(t) : cardT(t);
   }

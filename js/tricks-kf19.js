@@ -30,7 +30,7 @@
     lower.forEach((_, i) => { after[`l${i}`] = { y: 0.008 + (nU + nL - 1 - i) * dy }; });
     const split = Object.fromEntries([...upper.map((_, i) => [`u${i}`, { x: DX - 0.25 }]), ...lower.map((_, i) => [`l${i}`, { x: DX + 0.25 }]), ['s', { x: DX + 0.25 }]]);
     const join = Object.fromEntries(Object.keys(split).map((k) => [k, { ...after[k], x: DX }]));
-    objs.brk = note('새끼손가락 틈 (관객 카드 바로 위)', DX, -0.55, { w: 1.0, h: 0.2 });
+    objs.brk = note(`새끼손가락 틈 (관객 ${unit} 바로 위)`, DX, -0.55, { w: 1.0, h: 0.2 });
     const t = {
       id, title, en,
       cats: ['손기술'],
@@ -47,9 +47,9 @@
         { say: `맨 위는… 당신의 ${unit}입니다!`, at: { s: { x: 0.4, z: 0.45, y: 0.05, face: true } }, hl: ['s'] },
       ],
       steps: [
-        { t: '관객 카드 위에 틈을 잡습니다',
+        { t: `관객 ${unit} 위에 틈을 잡습니다`,
           text: `관객이 ${unit}를 넣으면 더미를 가지런히 하는 척하며 왼손 새끼손가락 끝을 관객 ${unit} 바로 위에 넣어 틈을 잡습니다.`,
-          frames: [{ say: '관객 카드 위의 틈', at: { ...inMiddle, brk: on() }, secret: ['s', 'brk'] }] },
+          frames: [{ say: `관객 ${unit} 위의 틈`, at: { ...inMiddle, brk: on() }, secret: ['s', 'brk'] }] },
         { t: '두 덩어리를 맞바꿉니다',
           text: '오른손으로 더미를 위에서 덮어 쥡니다. 오른손은 위 덩어리를 쥐고, 왼손 손가락은 아래 덩어리를 쥡니다. 왼손이 아래 덩어리를 위 덩어리 옆으로 비켜 올리고, 동시에 오른손이 위 덩어리를 아래로 내려 두 덩어리의 자리를 바꿉니다.',
           tip: `처음에는 아주 천천히, 덩어리끼리 스치는 소리가 나지 않게 연습하세요. 손목을 살짝 돌리거나 말을 걸어 시선을 돌릴 때 하면 좋습니다. 익숙해지기까지 몇 달이 걸립니다.`,
@@ -61,7 +61,7 @@
       marks: ['s'],
       labels3d: [{ id: 's', text: '맨 위로' }],
       mistakes: ['덩어리를 바꿀 때 손이 크게 움직이면 바로 보입니다. 손은 덮고 있고, 안에서 손가락만 움직여야 합니다.', `패스가 서툴면 "더블 언더컷"처럼 쉬운 방법으로 관객 ${unit}를 올리는 것이 낫습니다.`],
-      patter: '"이 카드는 위층을 좋아합니다."',
+      patter: `"이 ${unit}는 위층을 좋아합니다."`,
     };
     return hw ? hwT(t) : cardT(t);
   }

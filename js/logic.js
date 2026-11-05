@@ -954,7 +954,25 @@
   // 손가락 9단: n번째 손가락을 접으면 왼쪽 손가락 수가 십의 자리, 오른쪽이 일의 자리
   const nineFingers = (n) => ({ tens: n - 1, ones: 10 - n, value: (n - 1) * 10 + (10 - n) });
 
+  // ── 24차분 ──
+  // 불가리아 솔리테어: 더미마다 하나씩 빼서 새 더미를 만든다. 15개면 늘 1·2·3·4·5로 끝난다.
+  const bulgarianStep = (piles) => [...piles.map((p) => p - 1).filter((p) => p > 0), piles.length].sort((a, b) => a - b);
+  function bulgarianRun(piles, limit = 200) {
+    const seen = [];
+    let p = [...piles].sort((a, b) => a - b);
+    for (let i = 0; i < limit; i++) {
+      seen.push(p);
+      const q = bulgarianStep(p);
+      if (q.join() === p.join()) return { steps: seen, end: p };
+      p = q;
+    }
+    return { steps: seen, end: null };
+  }
+  // 장미 꽃잎: 주사위 가운데 점(장미) 둘레의 점(꽃잎) 수. 3 → 2, 5 → 4, 나머지 0
+  const petals = (dice) => dice.reduce((s, v) => s + (v === 3 ? 2 : v === 5 ? 4 : 0), 0);
+
   const api = {
+    bulgarianStep, bulgarianRun, petals,
     peasantMultiply, teenMultiply, nineFingers,
     boardXor, boardFlipFor, fifthRoot,
     binaryBags, doomsday, hatCalls,
