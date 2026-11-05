@@ -757,7 +757,43 @@
     return 1 - q;
   }
 
+  // ── 14차분 ──
+  // 동전 n개 한 줄: 한 개짜리를 집어 동전 "두 개"를 건너뛰어 다음 한 개짜리 위에 얹는다. 모두 짝이 되는 수순.
+  function coinPairMove(cnt, i, dir) {
+    if (cnt[i] !== 1) return -1;
+    let crossed = 0;
+    for (let k = i + dir; k >= 0 && k < cnt.length; k += dir) {
+      if (!cnt[k]) continue;
+      if (crossed === 2) return cnt[k] === 1 ? k : -1;
+      crossed += cnt[k];
+      if (crossed > 2) return -1;
+    }
+    return -1;
+  }
+  function coinPairs(n = 8) {
+    const cnt = Array(n).fill(1);
+    const path = [];
+    const go = (left) => {
+      if (!left) return true;
+      for (let i = 0; i < n; i++) {
+        for (const dir of [1, -1]) {
+          const to = coinPairMove(cnt, i, dir);
+          if (to < 0) continue;
+          cnt[i] = 0; cnt[to] = 2; path.push([i, to]);
+          if (go(left - 1)) return true;
+          cnt[i] = 1; cnt[to] = 1; path.pop();
+        }
+      }
+      return false;
+    };
+    return go(n / 2) ? path : null;
+  }
+  // 벤포드 법칙: 자연에서 모은 수의 첫 자리가 d일 비율
+  const benford = (d) => Math.log10(1 + 1 / d);
+  const leadDigit = (x) => Number(String(x).replace(/[^1-9]/g, '')[0]);
+
   const api = {
+    coinPairMove, coinPairs, benford, leadDigit,
     nimSum, nimMove, balancedTernary, birthdayProb,
     bachetObjects, bachetDecode, findHeavy, coinOverhang, DEBRUIJN, deBruijnFind,
     dealHands, stackForDealer, wordWalk, rollingTurns, minusDigits, lineCount,

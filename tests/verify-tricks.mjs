@@ -21,6 +21,7 @@ import '../js/tricks-kf10.js';
 import '../js/tricks-kf11.js';
 import '../js/tricks-kf12.js';
 import '../js/tricks-kf13.js';
+import '../js/tricks-kf14.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -929,6 +930,44 @@ check('님·균형 3진법·생일·원웨이: 모든 경우 성립', () => {
     const st = t.kf.steps.at(-2).state;
     const rs = Object.values(st).filter((o) => o.k === 'card').map((o) => (o.r || 0) % 360);
     assert.equal(rs.filter((r) => r === 0).length, 1, id);
+  });
+});
+
+check('동전 짝짓기·벤포드·틸트: 모든 경우 성립', () => {
+  // 8개와 10개는 n/2번 만에 모두 짝이 되고, 수순마다 규칙(한 개짜리를 동전 두 개 건너 한 개짜리 위로)을 지킨다
+  [8, 10].forEach((n) => {
+    const path = L.coinPairs(n);
+    assert.equal(path.length, n / 2);
+    const cnt = Array(n).fill(1);
+    path.forEach(([a, b]) => {
+      assert.equal(L.coinPairMove(cnt, a, Math.sign(b - a)), b, `${n}: ${a}→${b}`);
+      cnt[a] = 0; cnt[b] = 2;
+    });
+    assert.ok(cnt.every((c) => c === 0 || c === 2));
+  });
+  assert.equal(L.coinPairs(6), null);
+  // 앱 장면: 짝 네 개, 설명의 수순이 계산과 같음
+  const cp = TRICKS.find((x) => x.id === 'coin-pairs');
+  const end = cp.kf.steps.at(-1).state;
+  const xs = Object.keys(end).filter((k) => /^c\d$/.test(k)).map((k) => end[k].x.toFixed(2));
+  assert.equal(new Set(xs).size, 4);
+  const seq = L.coinPairs(8).map(([a, b]) => `${a + 1}번 → ${b + 1}번`).join(', ');
+  assert.ok(cp.principle.includes(seq), cp.principle);
+  // 벤포드: 비율의 합은 1, 1이 가장 크고 줄어든다. 장면의 수도 1로 시작하는 것이 가장 많다
+  const ps = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(L.benford);
+  assert.ok(Math.abs(ps.reduce((a, b) => a + b) - 1) < 1e-12);
+  ps.forEach((p, i) => i && assert.ok(p < ps[i - 1]));
+  const bf = TRICKS.find((x) => x.id === 'benford');
+  const lead = Object.values(bf.kf.start).filter((o) => o.k === 'note' && /^[\d.,]+$/.test(o.txt)).map((o) => L.leadDigit(o.txt));
+  assert.equal(lead.length, 20);
+  const cnt = Array(10).fill(0); lead.forEach((d) => cnt[d]++);
+  assert.ok(cnt.every((c, d) => d === 1 || c < cnt[1]));
+  // 틸트: 관객 카드는 마지막에 지팡이 바로 아래(맨 위)에 있었다
+  ['tilt-card', 'hw-tilt'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps[2].state; // 꽂은 직후
+    const deck = Object.entries(st).filter(([, o]) => o.k === 'card' && Math.abs(o.x - st.w.x) < 1e-9).sort((a, b) => b[1].y - a[1].y).map(([k]) => k);
+    assert.deepEqual(deck.slice(0, 2), ['w', 's'], id);
   });
 });
 
