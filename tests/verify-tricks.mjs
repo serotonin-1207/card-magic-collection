@@ -28,6 +28,7 @@ import '../js/tricks-kf17.js';
 import '../js/tricks-kf18.js';
 import '../js/tricks-kf19.js';
 import '../js/tricks-kf20.js';
+import '../js/tricks-kf21.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1210,6 +1211,54 @@ check('2진 봉투·둠스데이·모자 홀짝·두 사람 질문: 모든 경�
     const t = TRICKS.find((x) => x.id === id);
     const ys = t.kf.steps.map((s) => s.state.s.y);
     assert.ok(Math.max(...ys) > 0.3, id);
+  });
+});
+
+check('잘린 바둑판·클래식 포스·스트리퍼: 모든 경우 성립', () => {
+  // 귀퉁이 둘을 뗀 4×4 판은 도미노로 못 덮고(모든 경우 탐색), 다른 색 두 칸을 떼면 늘 덮인다
+  const tile = (N, removed) => {
+    const free = Array.from({ length: N }, (_, r) => Array.from({ length: N }, (_, c) => !removed.some(([a, b]) => a === r && b === c)));
+    const go = () => {
+      let r = -1; let c = -1;
+      outer: for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (free[i][j]) { r = i; c = j; break outer; }
+      if (r < 0) return true;
+      for (const [dr, dc] of [[0, 1], [1, 0]]) {
+        const r2 = r + dr; const c2 = c + dc;
+        if (r2 < N && c2 < N && free[r2][c2]) {
+          free[r][c] = false; free[r2][c2] = false;
+          if (go()) return true;
+          free[r][c] = true; free[r2][c2] = true;
+        }
+      }
+      return false;
+    };
+    return go();
+  };
+  assert.equal(tile(4, [[0, 0], [3, 3]]), false);
+  for (let a = 0; a < 16; a++) for (let b = a + 1; b < 16; b++) {
+    const p = [Math.floor(a / 4), a % 4]; const q = [Math.floor(b / 4), b % 4];
+    const sameColor = (p[0] + p[1]) % 2 === (q[0] + q[1]) % 2;
+    if (sameColor) assert.equal(tile(4, [p, q]), false, `${p} ${q}`);
+    else assert.equal(tile(4, [p, q]), true, `${p} ${q}`);
+  }
+  const mb = TRICKS.find((x) => x.id === 'mutilated-board');
+  const st = mb.kf.steps.at(-1).state;
+  const cells = Object.entries(st).filter(([k, o]) => /^q\d\d$/.test(k) && !o.hide).map(([, o]) => o.txt);
+  assert.equal(cells.filter((t) => t === '□').length, 6);
+  assert.equal(cells.filter((t) => t === '■').length, 8);
+  // 클래식 포스: 뽑힌 카드는 예언 카드
+  ['classic-force', 'hw-classic-force'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const end = t.kf.steps.at(-1).state;
+    const picked = Object.values(end).find((o) => o.k === 'card' && o.face);
+    assert.ok(t.kf.start.pred.txt.includes(globalThis.KF.nameKo(picked.id)), id);
+  });
+  // 스트리퍼: 관객 카드만 다른 방향으로 덱에 들어감
+  ['stripper-deck', 'hw-stripper-deck'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st2 = t.kf.steps[1].state;
+    const inDeck = Object.entries(st2).filter(([, o]) => o.k === 'card' && Math.abs(o.x - st2.d0.x) < 1e-9);
+    assert.equal(inDeck.filter(([, o]) => (o.r || 0) % 360 === 180).map(([k]) => k).join(), 's', id);
   });
 });
 
