@@ -37,6 +37,7 @@ import '../js/tricks-kf26.js';
 import '../js/tricks-kf27.js';
 import '../js/tricks-kf28.js';
 import '../js/tricks-kf29.js';
+import '../js/tricks-kf30.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1510,6 +1511,32 @@ check('리플 셔플 컨트롤·동전 탑 높이·양면 뒷면: 모든 경우 
     const st = t.kf.steps.at(-1).state;
     const backs = Object.entries(st).filter(([k, o]) => o.k === 'card' && !o.face && !o.hide).map(([k]) => k);
     assert.deepEqual(backs, ['db'], id);
+  });
+});
+
+check('최소 동전·악수·콜드 덱·테이블 통과: 모든 경우 성립', () => {
+  // 한국 동전은 큰 것부터가 늘 최소(동적 계획법과 비교, 10~9990원)
+  const kinds = [500, 100, 50, 10];
+  const best = Array(1000).fill(Infinity); best[0] = 0;
+  for (let v = 1; v < 1000; v++) kinds.forEach((k) => { if (k / 10 <= v) best[v] = Math.min(best[v], best[v - k / 10] + 1); });
+  for (let v = 1; v < 1000; v++) assert.equal(L.fewestCoins(v * 10).count, best[v], `${v * 10}원`);
+  assert.equal(L.fewestCoins(880).count, 8);
+  // 자리 숫자 d마다 필요한 동전 수 표(설명): 0,1,2,3,4,1,2,3,4,5
+  assert.deepEqual([...Array(10).keys()].map((d) => Math.floor(d / 5) + (d % 5)), [0, 1, 2, 3, 4, 1, 2, 3, 4, 5]);
+  for (let n = 1; n <= 50; n++) {
+    let c = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) c++;
+    assert.equal(L.handshakes(n), c);
+  }
+  // 콜드 덱: 나눈 결과가 설명과 같음
+  const cd = TRICKS.find((x) => x.id === 'hw-cold-deck');
+  const end = cd.kf.steps.at(-1).state;
+  const dealt = Object.values(end).filter((o) => o.k === 'card' && o.face && !o.hide).map((o) => o.id).sort();
+  assert.deepEqual(dealt, ['H11G', 'H12G', 'H1G', 'H3G', 'H8G']);
+  // 테이블 통과: 관객 카드는 마지막에 앞면으로 손에
+  ['card-through-table', 'hw-through-table'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps.at(-1).state;
+    assert.ok(st.s.face && !st.s.hide, id);
   });
 });
 

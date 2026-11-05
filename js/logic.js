@@ -1024,7 +1024,19 @@
     return out;
   }
 
+  // ── 30차분 ──
+  // 거스름돈을 가장 적은 동전으로: 큰 동전부터 (한국 동전 500·100·50·10)
+  function fewestCoins(n, kinds = [500, 100, 50, 10]) {
+    const out = {};
+    let left = n;
+    kinds.forEach((k) => { out[k] = Math.floor(left / k); left -= out[k] * k; });
+    return { coins: out, count: Object.values(out).reduce((a, b) => a + b, 0), left };
+  }
+  // n명이 모두 서로 한 번씩 악수
+  const handshakes = (n) => (n * (n - 1)) / 2;
+
   const api = {
+    fewestCoins, handshakes,
     COIN_MM, stackCount, riffle,
     gridSafeProb, squaresInGrid, binaryFingers, dealTwo,
     mirrorImages, clockOverlaps, daysLater,
