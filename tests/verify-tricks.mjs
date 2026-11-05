@@ -40,6 +40,7 @@ import '../js/tricks-kf29.js';
 import '../js/tricks-kf30.js';
 import '../js/tricks-kf31.js';
 import '../js/tricks-kf32.js';
+import '../js/tricks-kf33.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1591,6 +1592,37 @@ check('자리 바꾸기·두 동전 확률·25 곱하기: 모든 경우 성립',
   assert.equal(all.filter((o) => o[0] !== o[1]).length / all.length, 0.5);
   // 25 곱하기: 4로 나눈 몫 × 100 + 나머지 × 25
   for (let n = 1; n <= 2000; n++) assert.equal(Math.floor(n / 4) * 100 + (n % 4) * 25, n * 25);
+});
+
+check('페그 솔리테어·뒤집어 더하기·콜라츠·한 장 잡기: 모든 경우 성립', () => {
+  // 페그: 수순이 규칙대로이고 하나만 남음, 앱 장면도 하나만 남음
+  const p = L.pegTriangle(0);
+  assert.equal(p.path.length, 13);
+  const b = Array(15).fill(1); b[0] = 0;
+  p.path.forEach(([a, m, t]) => { assert.ok(b[a] && b[m] && !b[t]); b[a] = 0; b[m] = 0; b[t] = 1; });
+  assert.equal(b.filter(Boolean).length, 1);
+  const pg = TRICKS.find((x) => x.id === 'peg-triangle');
+  const end = pg.kf.steps.at(-1).state;
+  assert.equal(Object.entries(end).filter(([k, o]) => /^c\d+$/.test(k) && !o.hide).length, 1);
+  // 뒤집어 더하기: 설명의 표와 같음
+  const table = { 10: 2, 11: 1, 12: 2, 13: 2, 14: 3, 15: 4, 16: 6, 17: 24 };
+  for (let n = 10; n < 99; n++) {
+    const s = Math.floor(n / 10) + (n % 10);
+    const r = L.reverseAdd(n);
+    assert.ok(r.pal);
+    assert.equal(r.steps, s <= 9 ? 1 : table[s], `${n}`);
+  }
+  // 콜라츠: 1~10000 모두 1에 닿음, 27은 111단계, 7은 16단계
+  for (let n = 1; n <= 10000; n++) assert.equal(L.collatz(n).at(-1), 1);
+  assert.equal(L.collatz(27).length - 1, 111);
+  assert.equal(Math.max(...L.collatz(27)), 9232);
+  assert.equal(L.collatz(7).length - 1, 16);
+  // 한 장 잡기: 남는 카드는 처음 맨 아래
+  ['drop-catch', 'hw-drop-catch'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const lowest = Object.entries(t.kf.start).filter(([, o]) => o.k === 'card').sort((p2, q) => p2[1].y - q[1].y)[0][0];
+    assert.equal(lowest, 's', id);
+  });
 });
 
 const P3D = await import('../src/proto3d.js');

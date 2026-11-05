@@ -1050,7 +1050,59 @@
     return mdays.slice(0, m - 1).reduce((a, b) => a + b, 0) + d;
   }
 
+  // ── 33차분 ──
+  // 삼각형 15칸 동전 건너뛰기(페그 솔리테어): 한 칸을 비우고 시작해 동전 하나만 남기는 수순
+  function pegTriangle(empty = 0) {
+    const rc = [];
+    for (let r = 0; r < 5; r++) for (let c = 0; c <= r; c++) rc.push([r, c]);
+    const idx = (r, c) => (r >= 0 && c >= 0 && c <= r && r < 5 ? (r * (r + 1)) / 2 + c : -1);
+    const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, -1]];
+    const jumps = [];
+    rc.forEach(([r, c], i) => dirs.forEach(([dr, dc]) => {
+      const m = idx(r + dr, c + dc);
+      const t = idx(r + 2 * dr, c + 2 * dc);
+      if (m >= 0 && t >= 0) jumps.push([i, m, t]);
+    }));
+    const board = Array(15).fill(1);
+    board[empty] = 0;
+    const path = [];
+    const seen = new Set();
+    const go = (left) => {
+      if (left === 1) return true;
+      const key = board.join('');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      for (const [a, m, t] of jumps) {
+        if (board[a] && board[m] && !board[t]) {
+          board[a] = 0; board[m] = 0; board[t] = 1; path.push([a, m, t]);
+          if (go(left - 1)) return true;
+          board[a] = 1; board[m] = 1; board[t] = 0; path.pop();
+        }
+      }
+      return false;
+    };
+    return go(14) ? { path, rc } : null;
+  }
+  // 거꾸로 뒤집어 더하기를 회문(앞뒤가 같은 수)이 될 때까지
+  function reverseAdd(n, limit = 50) {
+    const seq = [n];
+    let x = n;
+    const pal = (v) => String(v) === [...String(v)].reverse().join('');
+    for (let i = 0; i < limit && !(i > 0 && pal(x)); i++) {
+      x += Number([...String(x)].reverse().join(''));
+      seq.push(x);
+    }
+    return { seq, steps: seq.length - 1, pal: pal(x) };
+  }
+  // 콜라츠: 짝수면 반, 홀수면 3배 + 1
+  function collatz(n) {
+    const seq = [n];
+    while (n !== 1 && seq.length < 1000) { n = n % 2 ? 3 * n + 1 : n / 2; seq.push(n); }
+    return seq;
+  }
+
   const api = {
+    pegTriangle, reverseAdd, collatz,
     oneWeighing, dayOfYear,
     fewestCoins, handshakes,
     COIN_MM, stackCount, riffle,
