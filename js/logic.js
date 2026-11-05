@@ -824,7 +824,31 @@
   // 대칭 전략: 가운데(c)를 기준으로 상대 자리의 반대편
   const mirrorPos = (p, c = { x: 0, z: 0 }) => ({ x: 2 * c.x - p.x, z: 2 * c.z - p.z });
 
+  // ── 17차분 ──
+  // 별 모양: 바깥 꼭짓점 5개 + 안쪽 교점 5개. 다섯 직선마다 동전 4개.
+  function pentagram(R = 1) {
+    const r = R * Math.cos((72 * Math.PI) / 180) / Math.cos((36 * Math.PI) / 180);
+    const pt = (rad, deg) => ({ x: rad * Math.cos(((deg - 90) * Math.PI) / 180), z: rad * Math.sin(((deg - 90) * Math.PI) / 180) });
+    const outer = [0, 1, 2, 3, 4].map((i) => pt(R, i * 72));
+    const inner = [0, 1, 2, 3, 4].map((i) => pt(r, i * 72 + 36));
+    // 바깥 i와 i+2를 잇는 선 위에: 바깥 i, 안쪽 i, 안쪽 i+1, 바깥 i+2
+    const lines = [0, 1, 2, 3, 4].map((i) => [i, 5 + i, 5 + ((i + 1) % 5), (i + 2) % 5]);
+    return { points: [...outer, ...inner], lines };
+  }
+  // 위토프 놀이: 한 더미에서 원하는 만큼, 또는 두 더미에서 같은 만큼 가져간다(마지막을 가져가면 이김)
+  const PHI = (1 + Math.sqrt(5)) / 2;
+  const wythoffSafe = (a, b) => { const lo = Math.min(a, b); const k = Math.abs(a - b); return lo === Math.floor(k * PHI); };
+  function wythoffMove(a, b) {
+    for (let k = 1; k <= a; k++) if (wythoffSafe(a - k, b)) return { a: k, b: 0 };
+    for (let k = 1; k <= b; k++) if (wythoffSafe(a, b - k)) return { a: 0, b: k };
+    for (let k = 1; k <= Math.min(a, b); k++) if (wythoffSafe(a - k, b - k)) return { a: k, b: k };
+    return null;
+  }
+  // 종이를 n번 접은 두께(mm). 한 장 0.1mm
+  const foldThickness = (n, t = 0.1) => t * 2 ** n;
+
   const api = {
+    pentagram, wythoffSafe, wythoffMove, foldThickness,
     hanoi, mirrorPos,
     penneyCorr, penneyWin, penneyCounter, nearHundred,
     coinPairMove, coinPairs, benford, leadDigit,

@@ -24,6 +24,7 @@ import '../js/tricks-kf13.js';
 import '../js/tricks-kf14.js';
 import '../js/tricks-kf15.js';
 import '../js/tricks-kf16.js';
+import '../js/tricks-kf17.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1054,6 +1055,56 @@ check('하노이·대칭 전략·멕시칸 턴오버: 모든 경우 성립', () 
     const b = t.kf.steps.at(-1).state;
     assert.ok(Math.abs(b.s.x - a.o.x) < 1e-9 && Math.abs(b.o.x - a.s.x) < 1e-9, id);
     assert.ok(b.s.face && b.o.face);
+  });
+});
+
+check('별 모양·위토프·종이 접기·세컨드 딜: 모든 경우 성립', () => {
+  // 별: 점 10개, 선 5개, 선마다 4점이 한 직선 위, 점마다 정확히 두 선
+  const { points, lines } = L.pentagram(1);
+  assert.equal(points.length, 10);
+  lines.forEach((l) => {
+    const [a, b, c, d] = l.map((i) => points[i]);
+    [b, c].forEach((p) => assert.ok(Math.abs((p.x - a.x) * (d.z - a.z) - (p.z - a.z) * (d.x - a.x)) < 1e-9));
+  });
+  const uses = Array(10).fill(0); lines.flat().forEach((i) => uses[i]++);
+  assert.ok(uses.every((u) => u === 2));
+  const cs = TRICKS.find((x) => x.id === 'coin-star');
+  const end = cs.kf.steps.at(-1).state;
+  lines.forEach((l) => {
+    const [a, b, c, d] = l.map((i) => end[`c${i}`]);
+    [b, c].forEach((p) => assert.ok(Math.abs((p.x - a.x) * (d.z - a.z) - (p.z - a.z) * (d.x - a.x)) < 1e-9, '앱 별: 곧은 줄'));
+  });
+  // 위토프: 직접 따진 지는 자리와 같고, 안전하지 않은 자리에서는 늘 안전한 자리로 가는 수가 있다
+  const N = 16;
+  const lose = Array.from({ length: N }, () => Array(N).fill(false));
+  for (let s = 0; s < 2 * N; s++) for (let a = 0; a < N; a++) {
+    const b = s - a;
+    if (b < 0 || b >= N) continue;
+    let win = false;
+    for (let k = 1; k <= a && !win; k++) win = lose[a - k][b];
+    for (let k = 1; k <= b && !win; k++) win = lose[a][b - k];
+    for (let k = 1; k <= Math.min(a, b) && !win; k++) win = lose[a - k][b - k];
+    lose[a][b] = !win;
+  }
+  for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) {
+    assert.equal(L.wythoffSafe(a, b), lose[a][b], `${a},${b}`);
+    const mv = L.wythoffMove(a, b);
+    if (lose[a][b]) assert.equal(mv, null);
+    else assert.ok(L.wythoffSafe(a - mv.a, b - mv.b));
+  }
+  const wg = TRICKS.find((x) => x.id === 'wythoff-coins');
+  const we = wg.kf.steps.at(-1).state;
+  assert.ok(Object.keys(we).filter((k) => /^p\dc\d+$/.test(k)).every((k) => we[k].hide), '위토프: 동전이 남음');
+  assert.ok(L.wythoffSafe(4, 7));
+  // 종이 접기: 42번에 달(38.44만 km)을 넘고 41번에는 못 미침
+  assert.ok(L.foldThickness(42) / 1e6 > 384400 && L.foldThickness(41) / 1e6 < 384400);
+  // 세컨드 딜: 나누는 동안 맨 위 카드는 덱 위에 남는다
+  ['second-deal', 'hw-second-deal'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps.at(-2).state; // 세 장을 나눈 뒤
+    const deck = Object.entries(st).filter(([, o]) => o.k === 'card' && Math.abs(o.x - st.t.x) < 1e-9).sort((p, q) => q[1].y - p[1].y);
+    assert.equal(deck[0][0], 't', id);
+    assert.equal(deck.length, 3, id);
   });
 });
 
