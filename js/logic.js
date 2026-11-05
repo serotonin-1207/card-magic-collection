@@ -728,7 +728,37 @@
   const DEBRUIJN = 'HHHTHTTT';
   const deBruijnFind = (pattern, seq = DEBRUIJN) => [...seq].findIndex((_, i) => [0, 1, 2].map((k) => seq[(i + k) % seq.length]).join('') === pattern);
 
+  // ── 13차분 ──
+  // 님 게임: 줄마다 남은 개수의 XOR. 0이면 지금 둘 차례인 사람이 진다(마지막을 가져가면 이김).
+  const nimSum = (rows) => rows.reduce((a, b) => a ^ b, 0);
+  // XOR을 0으로 되돌리는 수. 없으면 null.
+  function nimMove(rows) {
+    const s = nimSum(rows);
+    if (!s) return null;
+    const row = rows.findIndex((r) => (r ^ s) < r);
+    return { row, take: rows[row] - (rows[row] ^ s) };
+  }
+  // 균형 3진법: 추 1·3·9·27g 각각 -1(물건 쪽), 0(안 씀), 1(반대쪽). 1~40을 모두 단다.
+  function balancedTernary(n, weights = [1, 3, 9, 27]) {
+    const out = [];
+    let m = n;
+    for (let i = 0; i < weights.length; i++) {
+      let r = ((m % 3) + 3) % 3;
+      if (r === 2) r = -1;
+      out.push(r);
+      m = (m - r) / 3;
+    }
+    return m === 0 ? out : null;
+  }
+  // n명 중 생일이 같은 두 사람이 있을 확률(365일, 균등)
+  function birthdayProb(n) {
+    let q = 1;
+    for (let i = 0; i < n; i++) q *= (365 - i) / 365;
+    return 1 - q;
+  }
+
   const api = {
+    nimSum, nimMove, balancedTernary, birthdayProb,
     bachetObjects, bachetDecode, findHeavy, coinOverhang, DEBRUIJN, deBruijnFind,
     dealHands, stackForDealer, wordWalk, rollingTurns, minusDigits, lineCount,
     dominoSet, dominoChain, coinTriangle, intuitionSplit,

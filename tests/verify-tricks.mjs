@@ -20,6 +20,7 @@ import '../js/tricks-kf9.js';
 import '../js/tricks-kf10.js';
 import '../js/tricks-kf11.js';
 import '../js/tricks-kf12.js';
+import '../js/tricks-kf13.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -884,6 +885,51 @@ check('바셰·가짜 동전·동전 탑·드 브라위언: 모든 경우 성립
   for (let i = 0; i < 8; i++) pats.add([0, 1, 2].map((k) => L.DEBRUIJN[(i + k) % 8]).join(''));
   assert.equal(pats.size, 8);
   pats.forEach((p) => { const i = L.deBruijnFind(p); assert.equal([0, 1, 2].map((k) => L.DEBRUIJN[(i + k) % 8]).join(''), p); });
+});
+
+check('님·균형 3진법·생일·원웨이: 모든 경우 성립', () => {
+  // 네 줄 0~7개의 모든 상태에서: XOR이 0이 아니면 nimMove가 0으로 되돌리고, 0이면 어떤 수도 0이 아니게 만든다
+  for (let m = 0; m < 8 ** 4; m++) {
+    const rows = [m & 7, (m >> 3) & 7, (m >> 6) & 7, (m >> 9) & 7];
+    const s = L.nimSum(rows);
+    const mv = L.nimMove(rows);
+    if (!s) {
+      assert.equal(mv, null);
+      rows.forEach((r, i) => { for (let k = 1; k <= r; k++) { const n = [...rows]; n[i] -= k; assert.notEqual(L.nimSum(n), 0); } });
+    } else {
+      assert.ok(mv.take >= 1 && mv.take <= rows[mv.row]);
+      const n = [...rows]; n[mv.row] -= mv.take;
+      assert.equal(L.nimSum(n), 0);
+    }
+  }
+  // 앱의 님 장면: 동전이 모두 사라지고, 마지막은 마술사 차례
+  const nim = TRICKS.find((x) => x.id === 'nim-coins');
+  const end = nim.kf.steps.at(-1).state;
+  assert.ok(Object.keys(end).filter((k) => /^r\dc\d$/.test(k)).every((k) => end[k].hide), '님: 동전이 남음');
+  assert.equal(L.nimSum([1, 3, 5, 7]), 0);
+  // 1~40을 1·3·9·27로 모두, 한 가지로
+  for (let n = 1; n <= 40; n++) {
+    const d = L.balancedTernary(n);
+    assert.ok(d && d.every((v) => v >= -1 && v <= 1));
+    assert.equal(d.reduce((a, v, i) => a + v * [1, 3, 9, 27][i], 0), n);
+  }
+  assert.equal(L.balancedTernary(41), null);
+  const tw = TRICKS.find((x) => x.id === 'ternary-weights');
+  assert.match(tw.show.at(-1).say, /27 \+ 3 \+ 1 − 9 = 22g/);
+  // 생일: 23명에서 처음으로 절반을 넘는다
+  assert.ok(L.birthdayProb(22) < 0.5 && L.birthdayProb(23) > 0.5);
+  assert.ok(Math.abs(L.birthdayProb(23) - 0.5073) < 0.001);
+  const bd = TRICKS.find((x) => x.id === 'birthday-pair');
+  const days = Object.values(bd.kf.start).filter((o) => /^\d+\/\d+$/.test(o.txt)).map((o) => o.txt);
+  assert.equal(days.length, 23);
+  assert.equal(new Set(days).size, 22, '생일: 같은 날이 꼭 한 쌍');
+  // 원웨이: 마지막에 관객 카드만 다른 방향
+  ['one-way-cards', 'hw-one-way'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps.at(-2).state;
+    const rs = Object.values(st).filter((o) => o.k === 'card').map((o) => (o.r || 0) % 360);
+    assert.equal(rs.filter((r) => r === 0).length, 1, id);
+  });
 });
 
 const P3D = await import('../src/proto3d.js');
