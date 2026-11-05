@@ -1035,7 +1035,23 @@
   // n명이 모두 서로 한 번씩 악수
   const handshakes = (n) => (n * (n - 1)) / 2;
 
+  // ── 31차분 ──
+  // 동전 더미 10개 중 하나만 가짜(한 개에 1g 가벼움). k번째 더미에서 k개씩 꺼내 한 번 단다.
+  function oneWeighing(fakeStack, real = 5, light = 1, stacks = 10) {
+    let w = 0;
+    for (let k = 1; k <= stacks; k++) w += k * (k === fakeStack ? real - light : real);
+    const expected = (real * stacks * (stacks + 1)) / 2;
+    return { weight: w, expected, found: Math.round((expected - w) / light) };
+  }
+  // 1년 중 몇 번째 날
+  function dayOfYear(y, m, d) {
+    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    const mdays = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    return mdays.slice(0, m - 1).reduce((a, b) => a + b, 0) + d;
+  }
+
   const api = {
+    oneWeighing, dayOfYear,
     fewestCoins, handshakes,
     COIN_MM, stackCount, riffle,
     gridSafeProb, squaresInGrid, binaryFingers, dealTwo,

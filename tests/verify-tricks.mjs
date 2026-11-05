@@ -38,6 +38,7 @@ import '../js/tricks-kf27.js';
 import '../js/tricks-kf28.js';
 import '../js/tricks-kf29.js';
 import '../js/tricks-kf30.js';
+import '../js/tricks-kf31.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1537,6 +1538,37 @@ check('최소 동전·악수·콜드 덱·테이블 통과: 모든 경우 성립
     const t = TRICKS.find((x) => x.id === id);
     const st = t.kf.steps.at(-1).state;
     assert.ok(st.s.face && !st.s.hide, id);
+  });
+});
+
+check('한 번 달기·몇 번째 날·팜 체인지·옆면 선: 모든 경우 성립', () => {
+  for (let f = 1; f <= 10; f++) assert.equal(L.oneWeighing(f).found, f);
+  // 몇 번째 날: 2024~2030 모든 날짜를 실제 달력과 비교
+  for (let y = 2024; y <= 2030; y++) {
+    const start = Date.UTC(y, 0, 1);
+    for (let m = 1; m <= 12; m++) {
+      const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      for (let d = 1; d <= days; d++) assert.equal(L.dayOfYear(y, m, d), Math.round((Date.UTC(y, m - 1, d) - start) / 864e5) + 1);
+    }
+  }
+  const dy = TRICKS.find((x) => x.id === 'day-of-year');
+  assert.match(dy.kf.start.tab.txt, /11월 304/);
+  // 팜 체인지: 끝에 맨 위가 관객 카드
+  ['palm-change', 'hw-palm-change'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps.at(-1).state;
+    const deck = Object.entries(st).filter(([, o]) => o.k === 'card' && !o.hide && Math.abs(o.x - st.d0.x) < 1e-9).sort((p, q) => q[1].y - p[1].y);
+    assert.equal(deck[0][0], 's', id);
+  });
+  // 옆면 선: 빠진 카드 자리의 표시만 사라짐
+  ['edge-line', 'hw-edge-line'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps[1].state;
+    const hidden = Object.entries(st).filter(([k, o]) => /^m\d$/.test(k) && o.hide).map(([k]) => k);
+    const shown = Object.entries(st).filter(([k, o]) => /^m\d$/.test(k) && !o.hide).map(([k]) => k);
+    assert.equal(hidden.length, 1, id);
+    assert.equal(hidden[0].slice(1), t.marks[0].slice(1), id);
+    assert.ok(shown.length >= 6);
   });
 });
 
