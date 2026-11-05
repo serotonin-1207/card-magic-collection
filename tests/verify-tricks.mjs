@@ -34,6 +34,7 @@ import '../js/tricks-kf23.js';
 import '../js/tricks-kf24.js';
 import '../js/tricks-kf25.js';
 import '../js/tricks-kf26.js';
+import '../js/tricks-kf27.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1408,6 +1409,33 @@ check('포켓 인덱스·손수건 카드: 장면이 설명과 맞음', () => {
     const st = t.kf.steps.at(-1).state;
     const faces = Object.entries(st).filter(([, o]) => o.k === 'card' && o.face && !o.hide).map(([k]) => k);
     assert.deepEqual(faces, ['s'], id);
+  });
+});
+
+check('시곗바늘 겹침·며칠 뒤 요일·거울 상·피크 컨트롤: 모든 경우 성립', () => {
+  // 겹치는 시각에 두 바늘 각도가 같음(12시간 동안 11번)
+  const ov = L.clockOverlaps();
+  assert.equal(ov.length, 11);
+  ov.forEach(({ hours }) => {
+    const minDeg = (hours * 360) % 360;
+    const hourDeg = (hours * 30) % 360;
+    assert.ok(Math.abs(minDeg - hourDeg) < 1e-9 || Math.abs(Math.abs(minDeg - hourDeg) - 360) < 1e-9);
+  });
+  assert.deepEqual([ov[3].hh, ov[3].mm, ov[3].ss], [3, 16, 22]);
+  // 며칠 뒤: 실제 달력과 비교(2026-11-05 목요일 기준, 0~2000일)
+  const base = Date.UTC(2026, 10, 5);
+  for (let n = 0; n <= 2000; n++) assert.equal(L.daysLater(4, n), new Date(base + n * 864e5).getUTCDay());
+  // 거울: 360을 나누는 각도
+  [[90, 3], [72, 4], [60, 5], [45, 7], [40, 8], [30, 11]].forEach(([d, k]) => assert.equal(L.mirrorImages(d), k));
+  // 피크 컨트롤: 엿본 카드가 맨 위로, 나머지 순서는 돌기만 함
+  ['peek-control', 'hw-peek-control'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const before = Object.entries(t.kf.start).filter(([, o]) => o.k === 'card').sort((p, q) => q[1].y - p[1].y).map(([k]) => k);
+    const st = t.kf.steps[1].state;
+    const after = Object.entries(st).filter(([, o]) => o.k === 'card').sort((p, q) => q[1].y - p[1].y).map(([k]) => k);
+    assert.equal(after[0], t.marks[0], id);
+    const i = before.indexOf(t.marks[0]);
+    assert.deepEqual(after, [...before.slice(i), ...before.slice(0, i)], id);
   });
 });
 

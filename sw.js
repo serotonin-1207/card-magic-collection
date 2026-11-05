@@ -1,5 +1,5 @@
 // 인터넷이 되면 최신 파일을, 안 되거나 느리면 저장해 둔 파일을 쓴다.
-const VERSION = 'card-magic-35';
+const VERSION = 'card-magic-36';
 const FONT_CACHE = 'card-magic-fonts';
 const NETWORK_WAIT_MS = 2500;
 const SHELL = [
@@ -41,6 +41,7 @@ const SHELL = [
   'js/tricks-kf24.js',
   'js/tricks-kf25.js',
   'js/tricks-kf26.js',
+  'js/tricks-kf27.js',
   'js/stage.js',
   'js/proto3d.js',
   'js/app.js',

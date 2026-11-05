@@ -977,7 +977,24 @@
   // 성공률(성공/시도)
   const rate = ([a, b]) => a / b;
 
+  // ── 27차분 ──
+  // 거울 두 장이 이루는 각(도)에서 보이는 상의 개수(물체 제외)
+  const mirrorImages = (deg) => 360 / deg - 1;
+  // 시곗바늘이 겹치는 시각(12시간 안): k × 12/11 시간 → [시, 분, 초]
+  function clockOverlaps() {
+    return Array.from({ length: 11 }, (_, k) => {
+      const h = (k * 12) / 11;
+      const hh = Math.floor(h);
+      const m = (h - hh) * 60;
+      const mm = Math.floor(m);
+      return { k, hours: h, hh, mm, ss: Math.round((m - mm) * 60) };
+    });
+  }
+  // 요일(0=일)에서 n일 뒤
+  const daysLater = (w, n) => (((w + n) % 7) + 7) % 7;
+
   const api = {
+    mirrorImages, clockOverlaps, daysLater,
     vonNeumann, rate,
     bulgarianStep, bulgarianRun, petals,
     peasantMultiply, teenMultiply, nineFingers,
