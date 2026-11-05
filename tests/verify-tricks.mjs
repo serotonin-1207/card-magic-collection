@@ -41,6 +41,7 @@ import '../js/tricks-kf30.js';
 import '../js/tricks-kf31.js';
 import '../js/tricks-kf32.js';
 import '../js/tricks-kf33.js';
+import '../js/tricks-kf34.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1623,6 +1624,32 @@ check('페그 솔리테어·뒤집어 더하기·콜라츠·한 장 잡기: 모�
     const lowest = Object.entries(t.kf.start).filter(([, o]) => o.k === 'card').sort((p2, q) => p2[1].y - q[1].y)[0][0];
     assert.equal(lowest, 's', id);
   });
+});
+
+check('내려놓고 덮기·해적 금화·50 근처 제곱: 모든 경우 성립', () => {
+  // 어디서 멈추든(1~덱 크기) 관객 카드 바로 위는 처음 맨 위 카드
+  const deck = ['M', 'a', 'b', 'c', 'd', 'e', 'f', 'g'];
+  for (let k = 1; k <= deck.length; k++) {
+    const out = L.dealStop(deck, k, 'S');
+    assert.equal(out[out.indexOf('S') - 1], 'M', `k=${k}`);
+    assert.equal(out.length, deck.length + 1);
+  }
+  ['deal-mate', 'hw-deal-mate'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps.at(-1).state;
+    const row = Object.entries(st).filter(([, o]) => o.k === 'card').sort((p, q) => p[1].x - q[1].x).map(([k]) => k);
+    assert.equal(row[row.indexOf('s') - 1], 'm', id);
+  });
+  // 해적: 5명 100개 → 98, 0, 1, 0, 1. 각 제안은 절반 이상 찬성
+  assert.deepEqual(L.pirates(5), [98, 0, 1, 0, 1]);
+  for (let n = 2; n <= 10; n++) {
+    const s = L.pirates(n);
+    const prev = L.pirates(n - 1);
+    assert.equal(s.reduce((a, b) => a + b, 0), 100);
+    const yes = 1 + s.slice(1).filter((v, i) => v > prev[i]).length;
+    assert.ok(yes >= Math.ceil(n / 2), `${n}명`);
+  }
+  for (let n = 41; n <= 59; n++) assert.equal(L.square50(n).value, n * n);
 });
 
 const P3D = await import('../src/proto3d.js');

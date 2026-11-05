@@ -1101,7 +1101,32 @@
     return seq;
   }
 
+  // ── 34차분 ──
+  // 나눠 놓으면 순서가 뒤집힌다: 위에서 k장을 한 장씩 내려놓아 더미를 만들고, 남은 덱 위에 관객 카드를,
+  // 그 위에 더미를 올리면 관객 카드 바로 위는 "처음 맨 위 카드"
+  function dealStop(deck, k, sel) {
+    const pile = [];
+    const rest = [...deck];
+    for (let i = 0; i < k; i++) pile.unshift(rest.shift());
+    return [...pile, sel, ...rest];
+  }
+  // 해적 n명이 금화 g개를 나누는 제안(맨 앞 해적이 제안, 절반 이상 찬성해야 통과)
+  function pirates(n, g = 100) {
+    if (n === 1) return [g];
+    const prev = pirates(n - 1, g); // 뒤쪽 n−1명의 몫
+    const need = Math.ceil(n / 2) - 1; // 제안자 말고 더 필요한 찬성표
+    const order = prev.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]).slice(0, need);
+    const out = Array(n).fill(0);
+    let used = 0;
+    order.forEach(([v, i]) => { out[i + 1] = v + 1; used += v + 1; });
+    out[0] = g - used;
+    return out;
+  }
+  // 50 근처 제곱: (50 + a)² = (25 + a) × 100 + a²
+  const square50 = (n) => { const a = n - 50; return { a, left: 25 + a, right: a * a, value: (25 + a) * 100 + a * a }; };
+
   const api = {
+    dealStop, pirates, square50,
     pegTriangle, reverseAdd, collatz,
     oneWeighing, dayOfYear,
     fewestCoins, handshakes,
