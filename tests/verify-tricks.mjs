@@ -25,6 +25,7 @@ import '../js/tricks-kf14.js';
 import '../js/tricks-kf15.js';
 import '../js/tricks-kf16.js';
 import '../js/tricks-kf17.js';
+import '../js/tricks-kf18.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1105,6 +1106,43 @@ check('별 모양·위토프·종이 접기·세컨드 딜: 모든 경우 성립
     const deck = Object.entries(st).filter(([, o]) => o.k === 'card' && Math.abs(o.x - st.t.x) < 1e-9).sort((p, q) => q[1].y - p[1].y);
     assert.equal(deck[0][0], 't', id);
     assert.equal(deck.length, 3, id);
+  });
+});
+
+check('열두 동전·몬티 홀·군중의 지혜·비들: 모든 경우 성립', () => {
+  // 열두 동전: 매번 4 대 4, 24가지 경우를 모두 구별
+  const plan = L.twelveCoinPlan();
+  plan.weighings.forEach((w) => { assert.equal(w.left.length, 4); assert.equal(w.right.length, 4); });
+  const seen = new Set();
+  for (let c = 0; c < 12; c++) for (const h of [true, false]) {
+    // 실제 저울처럼 무게로 결과를 낸다
+    const wt = (i) => (i === c ? (h ? 2 : 0) : 1);
+    const out = plan.weighings.map((w) => Math.sign(w.left.reduce((a, i) => a + wt(i), 0) - w.right.reduce((a, i) => a + wt(i), 0)));
+    assert.deepEqual(out, L.twelveCoinOutcome(plan, c, h));
+    const d = L.twelveCoinDecode(plan, out);
+    assert.ok(d && d.coin === c && d.heavy === h, `${c} ${h}`);
+    seen.add(out.join(','));
+  }
+  assert.equal(seen.size, 24);
+  const tc = TRICKS.find((x) => x.id === 'twelve-coins');
+  assert.match(tc.show.at(-1).say, /가짜는 7번, 가볍습니다/);
+  // 몬티 홀: 9가지(고른 컵 × 공) 중 바꾸면 6가지에서 이김
+  let wins = 0;
+  for (let p = 0; p < 3; p++) for (let car = 0; car < 3; car++) if (L.montySwitchWins(p, car)) wins++;
+  assert.equal(wins, 6);
+  // 군중의 지혜: 평균이 어떤 개인 짐작보다도 실제에 가깝다(앱의 예)
+  const cw = TRICKS.find((x) => x.id === 'crowd-wisdom');
+  const gs = Object.entries(cw.kf.start).filter(([k]) => /^g\d$/.test(k)).map(([, o]) => Number(o.txt));
+  const actual = Number(cw.kf.start.real.txt.match(/\d+/)[0]);
+  const avg = gs.reduce((a, b) => a + b, 0) / gs.length;
+  assert.ok(gs.every((g) => Math.abs(g - actual) >= Math.abs(avg - actual)));
+  // 비들: 넷만 세고, 관객 카드는 세어진 더미에 없음
+  ['biddle-steal', 'hw-biddle-steal'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const st = t.kf.steps.at(-2).state;
+    const counted = Object.entries(st).filter(([, o]) => o.k === 'card' && Math.abs(o.x - 0.6) < 1e-9).map(([k]) => k);
+    assert.equal(counted.length, 4, id);
+    assert.ok(!counted.includes('c2'), id);
   });
 });
 

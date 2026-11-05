@@ -847,7 +847,45 @@
   // 종이를 n번 접은 두께(mm). 한 장 0.1mm
   const foldThickness = (n, t = 0.1) => t * 2 ** n;
 
+  // ── 18차분 ──
+  // 동전 12개 중 무게가 다른(무거운지 가벼운지 모름) 하나를 세 번 달아 찾는 고정 계획.
+  // 동전마다 (−1/0/+1) 세 자리 표시를 주고, 자리마다 +1은 왼쪽, −1은 오른쪽에 올린다.
+  function twelveCoinPlan() {
+    const vecs = [];
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+      const v = [a, b, c];
+      const first = v.find((x) => x !== 0);
+      if (first === 1) vecs.push(v); // ±쌍에서 하나만
+    }
+    // 13개 중 12개를 고르고 부호를 정해, 매번 왼쪽 4개·오른쪽 4개가 되게 한다
+    for (let skip = 0; skip < 13; skip++) {
+      const base = vecs.filter((_, i) => i !== skip);
+      for (let mask = 0; mask < 1 << 12; mask++) {
+        const codes = base.map((v, i) => ((mask >> i) & 1 ? v.map((x) => -x) : v));
+        const ok = [0, 1, 2].every((k) => codes.filter((v) => v[k] === 1).length === 4 && codes.filter((v) => v[k] === -1).length === 4);
+        if (ok) {
+          const weighings = [0, 1, 2].map((k) => ({ left: codes.map((v, i) => (v[k] === 1 ? i : -1)).filter((i) => i >= 0), right: codes.map((v, i) => (v[k] === -1 ? i : -1)).filter((i) => i >= 0) }));
+          return { codes, weighings };
+        }
+      }
+    }
+    return null;
+  }
+  // 결과(왼쪽이 무거우면 1, 같으면 0, 오른쪽이 무거우면 −1) 세 개로 가짜와 무거운지 가벼운지를 찾는다
+  function twelveCoinDecode(plan, outcome) {
+    for (let i = 0; i < plan.codes.length; i++) {
+      const v = plan.codes[i];
+      if (v.every((x, k) => x === outcome[k])) return { coin: i, heavy: true };
+      if (v.every((x, k) => -x === outcome[k])) return { coin: i, heavy: false };
+    }
+    return null;
+  }
+  const twelveCoinOutcome = (plan, coin, heavy) => plan.codes[coin].map((x) => (heavy ? x : -x) + 0);
+  // 몬티 홀: 처음 고른 컵 pick, 공 car. 진행자는 빈 컵 하나를 연다. 바꾸면 이기는가?
+  const montySwitchWins = (pick, car) => pick !== car;
+
   const api = {
+    twelveCoinPlan, twelveCoinDecode, twelveCoinOutcome, montySwitchWins,
     pentagram, wythoffSafe, wythoffMove, foldThickness,
     hanoi, mirrorPos,
     penneyCorr, penneyWin, penneyCounter, nearHundred,
