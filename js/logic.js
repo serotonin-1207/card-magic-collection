@@ -899,7 +899,36 @@
     return best;
   }
 
+  // ── 20차분 ──
+  // 1, 2, 4, …, 512원 봉투 10개로 1~1023원: 쓰는 봉투 목록
+  const binaryBags = (n, count = 10) => Array.from({ length: count }, (_, i) => 2 ** i).filter((v) => n & v);
+  // 둠스데이: 어느 해든 날짜의 요일(0=일 … 6=토)
+  function doomsday(y, m, d) {
+    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    const anchor = { 18: 5, 19: 3, 20: 2, 21: 0 }[Math.floor(y / 100)];
+    const yy = y % 100;
+    const dd = (anchor + Math.floor(yy / 12) + (yy % 12) + Math.floor((yy % 12) / 4)) % 7;
+    const md = [leap ? 4 : 3, leap ? 29 : 28, 14, 4, 9, 6, 11, 8, 5, 10, 7, 12][m - 1];
+    return (((dd + d - md) % 7) + 7) % 7;
+  }
+  // 모자 색 줄서기: 맨 뒤 사람이 앞사람들의 검정 개수 홀짝을 말하고, 나머지는 모두 맞힌다.
+  // hats[0]이 맨 뒤(모두를 봄). 1 = 검정. 각자 말하는 색을 돌려준다.
+  function hatCalls(hats) {
+    const calls = [];
+    const parity = hats.slice(1).reduce((a, h) => a ^ h, 0);
+    calls.push(parity);
+    let heard = parity;
+    for (let i = 1; i < hats.length; i++) {
+      const ahead = hats.slice(i + 1).reduce((a, h) => a ^ h, 0);
+      const mine = heard ^ ahead;
+      calls.push(mine);
+      heard ^= mine;
+    }
+    return calls;
+  }
+
   const api = {
+    binaryBags, doomsday, hatCalls,
     leverDistance, COIN_G, longestRun,
     twelveCoinPlan, twelveCoinDecode, twelveCoinOutcome, montySwitchWins,
     pentagram, wythoffSafe, wythoffMove, foldThickness,

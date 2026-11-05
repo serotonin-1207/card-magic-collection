@@ -27,6 +27,7 @@ import '../js/tricks-kf16.js';
 import '../js/tricks-kf17.js';
 import '../js/tricks-kf18.js';
 import '../js/tricks-kf19.js';
+import '../js/tricks-kf20.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1172,6 +1173,43 @@ check('지렛대·연속 길이·클래식 패스: 모든 경우 성립', () => 
     assert.equal(deck[0][0], 's', id);
     const ys = deck.map(([, o]) => o.y.toFixed(3));
     assert.equal(new Set(ys).size, ys.length, `${id}: 겹침`);
+  });
+});
+
+check('2진 봉투·둠스데이·모자 홀짝·두 사람 질문: 모든 경우 성립', () => {
+  // 2진 봉투: 1~1023을 모두 정확히, 봉투는 서로 다름
+  for (let n = 1; n <= 1023; n++) {
+    const b = L.binaryBags(n);
+    assert.equal(b.reduce((a, v) => a + v, 0), n);
+    assert.equal(new Set(b).size, b.length);
+  }
+  const bb = TRICKS.find((x) => x.id === 'binary-bags');
+  assert.match(bb.kf.start.bin.txt, /700 = 512 \+ 128 \+ 32 \+ 16 \+ 8 \+ 4/);
+  // 둠스데이: 1800~2199년 모든 날짜가 실제 달력과 같음
+  for (let y = 1800; y < 2200; y++) for (let m = 1; m <= 12; m++) {
+    const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    for (let d = 1; d <= days; d++) assert.equal(L.doomsday(y, m, d), new Date(Date.UTC(y, m - 1, d)).getUTCDay(), `${y}-${m}-${d}`);
+  }
+  const dd = TRICKS.find((x) => x.id === 'doomsday-any-year');
+  assert.match(dd.kf.start.ans.txt, /수요일/); // 1945-08-15
+  // 모자: 1~8명 모든 경우에서 맨 뒤를 뺀 모두가 맞힘
+  for (let n = 1; n <= 8; n++) for (let mask = 0; mask < 1 << n; mask++) {
+    const hats = Array.from({ length: n }, (_, i) => (mask >> i) & 1);
+    const calls = L.hatCalls(hats);
+    for (let i = 1; i < n; i++) assert.equal(calls[i], hats[i], `${n}명 ${mask} ${i}`);
+  }
+  // 두 사람 질문: 정직/거짓 × 묻는 사람 × 정답 위치, 대답은 늘 틀린 쪽
+  for (const honestFirst of [true, false]) for (const askFirst of [true, false]) for (const ans of [0, 1]) {
+    const asked = askFirst === honestFirst ? 'honest' : 'liar';
+    const otherSays = asked === 'honest' ? 1 - ans : ans; // 상대(반대 성격)가 할 대답
+    const reply = asked === 'honest' ? otherSays : 1 - otherSays;
+    assert.equal(reply, 1 - ans);
+  }
+  // 투명 실 카드: 컵 안에서 올라왔다가 밖으로 나옴
+  ['rising-glass', 'hw-rising-glass'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const ys = t.kf.steps.map((s) => s.state.s.y);
+    assert.ok(Math.max(...ys) > 0.3, id);
   });
 });
 
