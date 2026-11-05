@@ -11,6 +11,8 @@ const card3 = (o) => ({ x: o.x || 0, z: o.z || 0, y: o.hide ? -0.6 : (o.y ?? CAR
 function prop3(o) {
   const p = { x: o.x || 0, y: o.y ?? PROP_H[o.k], z: o.z || 0, rx: 0, ry: -(o.r || 0) * RAD, rz: 0, s: o.s || 1, vis: o.hide ? 0 : 1 };
   if (o.k === 'coin' && o.face === false) p.rx = Math.PI;
+  // 세운 동전 (지폐 모서리 위 등)
+  if (o.k === 'coin' && o.stand) p.rx = Math.PI / 2;
   if (o.k === 'die') Object.assign(p, dieRot(o.v || 1));
   if (o.k === 'cup' && o.down === false) p.rx = Math.PI;
   if (o.k === 'hand') {

@@ -14,6 +14,7 @@ import '../js/tricks-kf3.js';
 import '../js/tricks-kf4.js';
 import '../js/tricks-kf5.js';
 import '../js/tricks-kf6.js';
+import '../js/tricks-kf7.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -721,6 +722,18 @@ check('짝짓기·숫자 삼각형·11 곱하기·가우스·구멍과 동전: �
   }
   // 100원(지름 24mm) 구멍을 접어 편 틈은 둘레의 절반, 500원 지름은 26.5mm
   assert.ok((Math.PI * 24) / 2 > 26.5);
+});
+
+check('화투 쿠르스칼·일곱 번 묻기: 배치는 1~5번째 출발이 모두 같은 패, 1~100은 7번 안에', () => {
+  const t = TRICKS.find((x) => x.id === 'hw-kruskal');
+  const deck = Object.values(t.kf.start).filter((o) => o.k === 'card').map((o) => o.id);
+  const ends = [1, 2, 3, 4, 5].map((s) => L.kruskalPathBy(deck, s, L.hwKruskalValue).at(-1));
+  assert.equal(new Set(ends).size, 1);
+  for (let n = 1; n <= 100; n++) {
+    const q = L.binaryQuestions(n);
+    assert.equal(q.answer, n);
+    assert.ok(q.asks.length <= 7);
+  }
 });
 
 const P3D = await import('../src/proto3d.js');

@@ -536,7 +536,42 @@
   // 두 자리 수 × 11: 두 숫자 사이에 두 숫자의 합을 끼운다 (받아올림 주의)
   const times11 = (n) => { const a = Math.floor(n / 10), b = n % 10; return a * 100 + (a + b) * 10 + b; };
 
+  // ── 7차 ───────────────────────────────────
+  // 쿠르스칼 카운트 일반형: 값을 정하는 함수만 바꾼다
+  function kruskalPathBy(deck, start, val) {
+    const path = [];
+    let i = start - 1;
+    while (i < deck.length) { path.push(i); i += val(deck[i]); }
+    return path;
+  }
+  function kruskalDeckBy(pool, val, rng, length, starts) {
+    for (let t = 0; t < 200000; t++) {
+      const deck = shuffle(pool, rng).slice(0, length);
+      const end = kruskalPathBy(deck, 1, val).at(-1);
+      let ok = true;
+      for (let s = 2; s <= starts && ok; s++) ok = kruskalPathBy(deck, s, val).at(-1) === end;
+      if (ok) return deck;
+    }
+    throw new Error('수렴 배열을 찾지 못했습니다');
+  }
+  // 화투 쿠르스칼 값: 광 5, 열끗 4, 띠 3, 피 2
+  const hwKruskalValue = (id) => ({ G: 5, Y: 4, T: 3, P: 2, Q: 2, R: 2 }[id.slice(-1)]);
+  // 일곱 번 묻기: 1~100에서 반씩 줄여 가며 묻는 횟수
+  function binaryQuestions(target, lo = 1, hi = 100) {
+    const asks = [];
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      const yes = target > mid;
+      asks.push({ mid, yes });
+      if (yes) lo = mid + 1; else hi = mid;
+    }
+    return { asks, answer: lo };
+  }
+  // 만진 동전 맞히기: 3×3에서 조수가 처음 가리키는 동전의 "어느 부분"을 짚어 위치를 알린다
+  const touchCode = (r, c) => ({ r, c });
+
   const api = {
+    kruskalPathBy, kruskalDeckBy, hwKruskalValue, binaryQuestions, touchCode,
     fourPiles, digitTriangle, gaussSum, times11,
     cutToMonth, calendarColumn, squareRoot,
     sixteen, missingMonth, phoneCalc, forceMatrix,
