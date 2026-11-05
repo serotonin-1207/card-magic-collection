@@ -1,6 +1,6 @@
 # 마술 모음
 
-트럼프 마술 40종, 화투 마술 39종, 동전·숫자·생활 도구 마술 59종, 모두 138종을 애니메이션 공연으로 보고 비법을 단계별로 배우는 앱입니다. 아이폰과 안드로이드에서 홈 화면에 설치해 쓰는 PWA이며, 설치 후에는 인터넷 없이 열립니다.
+트럼프 마술 42종, 화투 마술 41종, 동전·숫자·생활 도구 마술 68종, 모두 151종을 애니메이션 공연으로 보고 비법을 단계별로 배우는 앱입니다. 아이폰과 안드로이드에서 홈 화면에 설치해 쓰는 PWA이며, 설치 후에는 인터넷 없이 열립니다.
 
 ## 기능
 
@@ -37,7 +37,7 @@ node tests/verify-tricks.mjs
 | `src/core3d.js` | 3D 장면의 카드 상태 계산 (테스트에서도 사용) |
 | `src/scenes3d.js`, `src/scenes3d-more.js` | 손으로 짠 3D 장면 |
 | `js/kf.js`, `src/kfscene.js` | 키프레임 형식: 장면 순서 하나로 2D와 3D를 함께 만듦. 새 마술은 이 형식으로 `js/tricks-kf*.js`에 적는다 |
-| `js/tricks-kf1.js` ~ `js/tricks-kf3.js` | 키프레임 마술 1~3차분 |
+| `js/tricks-kf1.js` ~ `js/tricks-kf4.js` | 키프레임 마술 1~4차분 |
 | `src/props3d.js` | 3D 소품 (동전, 주사위, 컵, 손 등) |
 | `src/proto3d.js` | three.js 3D 화면. `npm run build:3d`로 `js/proto3d.js`에 묶음 |
 | `tests/scenes3d.html` | 3D 장면을 한 화면에 펼쳐 보는 점검 페이지 |

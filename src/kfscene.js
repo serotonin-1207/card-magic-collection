@@ -19,6 +19,7 @@ function prop3(o) {
     if (o.palm === 'front') p.rx = Math.PI / 2;
   }
   if (o.k === 'band' || o.k === 'clip') p.rx = o.k === 'band' ? Math.PI / 2 : 0;
+  if (o.k === 'rope') p.len = o.len || 0.8;
   return p;
 }
 

@@ -490,7 +490,23 @@
   // 15 만들기 게임의 마방진 (가로·세로·대각선 합이 모두 15)
   const LO_SHU = [[2, 7, 6], [9, 5, 1], [4, 3, 8]];
 
+  // ── 숫자 마술 5 ───────────────────────────
+  // 16장 두 번 묻기: 4줄로 놓고 줄을 묻고, 줄 순서대로 모아 세로로 다시 놓고 줄을 묻는다
+  function sixteen(deck, pickIndex) {
+    const r1 = Math.floor(pickIndex / 4);
+    const second = deck.map((id, i) => ({ id, row: i % 4, col: Math.floor(i / 4) }));
+    const r2 = second.find((c) => c.id === deck[pickIndex]).row;
+    return { r1, r2, card: deck[r1 * 4 + r2] };
+  }
+  // 빠진 화투의 달: 48장 달의 합은 312 = 13 × 24. 남은 패의 합만 13으로 나눠 기억하면 된다.
+  const missingMonth = (remainingSum) => ((13 - (remainingSum % 13)) % 13) || 13;
+  // 전화번호: ((앞 네 자리 × 80 + 1) × 250 + 뒤 네 자리 × 2 − 250) ÷ 2
+  const phoneCalc = (a, b) => (((a * 80 + 1) * 250 + b + b) - 250) / 2;
+  // 강요 행렬: 칸 값 = 줄 값 + 칸 값. 줄마다 하나씩, 칸이 겹치지 않게 고르면 합은 언제나 같다.
+  const forceMatrix = (rowVals, colVals) => rowVals.map((r) => colVals.map((c) => r + c));
+
   const api = {
+    sixteen, missingMonth, phoneCalc, forceMatrix,
     threeDice, oddHand, LO_SHU,
     fibo10, lightningSum, monthCodes, weekdayOf, square5, twelvePiles,
     crt357, kaprekar, bachet, dealBack, threePileSum, cardCode,

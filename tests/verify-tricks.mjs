@@ -11,6 +11,7 @@ import '../js/kf.js';
 import '../js/tricks-kf1.js';
 import '../js/tricks-kf2.js';
 import '../js/tricks-kf3.js';
+import '../js/tricks-kf4.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -660,6 +661,32 @@ check('15 만들기: 합이 15인 세 수 조합 8개가 마방진의 8줄과 �
 
 check('모두의 답은 같은 해: 생일 지난 나이 + 태어난 해 = 올해', () => {
   for (let y = 1930; y <= 2025; y++) assert.equal(y + (2026 - y), 2026);
+});
+
+check('16장 두 번 묻기: 16장 어느 카드를 골라도 두 대답으로 찾음', () => {
+  for (let t = 0; t < 200; t++) {
+    const deck = L.shuffle(L.fullDeck(), rng).slice(0, 16);
+    for (let i = 0; i < 16; i++) assert.equal(L.sixteen(deck, i).card, deck[i]);
+  }
+});
+
+check('빠진 패의 달: 48장 중 어느 패를 빼도 남은 합으로 그 달을 맞힘', () => {
+  const d = L.hwatuDeck();
+  d.forEach((miss) => {
+    const sum = d.filter((x) => x !== miss).reduce((s, x) => s + L.monthOf(x), 0);
+    assert.equal(L.missingMonth(sum), L.monthOf(miss));
+  });
+});
+
+check('전화번호·강요 행렬·나이 세 번: 모든 경우 성립', () => {
+  for (let t = 0; t < 20000; t++) {
+    const a = Math.floor(rng() * 10000), b = Math.floor(rng() * 10000);
+    assert.equal(L.phoneCalc(a, b), a * 10000 + b);
+  }
+  const M = L.forceMatrix([3, 7, 1, 5], [10, 2, 8, 4]);
+  const perms = (arr) => (arr.length <= 1 ? [arr] : arr.flatMap((x, i) => perms([...arr.slice(0, i), ...arr.slice(i + 1)]).map((p) => [x, ...p])));
+  perms([0, 1, 2, 3]).forEach((p) => assert.equal(p.reduce((s, c, r) => s + M[r][c], 0), 40));
+  for (let n = 10; n <= 99; n++) assert.equal(n * 7 * 1443, Number(`${n}${n}${n}`));
 });
 
 const P3D = await import('../src/proto3d.js');

@@ -214,6 +214,10 @@ export function buildProp(spec, keep, texture) {
       const len = spec.len || 0.8;
       const r = add(new Mesh(keep(new CylinderGeometry(0.014, 0.014, len, 10)), mat({ color: '#d9c49a', roughness: 0.9 })));
       r.rotation.z = Math.PI / 2;
+      // 장면에서 len을 바꾸면 길이 방향으로 늘이고 줄인다
+      g.userData.rope = r;
+      g.userData.ropeBase = len;
+      g.userData.curLen = len;
       break;
     }
     case 'cloth': {

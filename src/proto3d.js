@@ -309,6 +309,10 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     g.rotation.set(p.rx, p.ry, p.rz);
     g.scale.setScalar(Math.max(0.0001, p.s * p.vis));
     g.visible = p.vis > 0.001;
+    if (g.userData.rope && p.len) {
+      g.userData.rope.scale.y = p.len / g.userData.ropeBase;
+      g.userData.curLen = p.len;
+    }
     if (g.userData.open) {
       g.userData.open.visible = !p.closed;
       g.userData.closed.visible = !!p.closed;
@@ -376,7 +380,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     const propParts = (hint.props || []).map((c) => {
       const g = props[c.id];
       const vis = g.visible ? 1 : 0;
-      return { ...c, g, delay: (c.delay || 0) * slowMul, to: { ...state.props[c.id] }, from: { x: g.position.x, y: g.position.y, z: g.position.z, rx: g.rotation.x, ry: g.rotation.y, rz: g.rotation.z, sv: g.scale.x * vis, closed: g.userData.closed ? g.userData.closed.visible : 0 } };
+      return { ...c, g, delay: (c.delay || 0) * slowMul, to: { ...state.props[c.id] }, from: { x: g.position.x, y: g.position.y, z: g.position.z, rx: g.rotation.x, ry: g.rotation.y, rz: g.rotation.z, sv: g.scale.x * vis, closed: g.userData.closed ? g.userData.closed.visible : 0, len: g.userData.curLen } };
     });
     const tmp = new Vector3();
     return {
@@ -389,7 +393,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
           const e = ease(k);
           const L = (a, b) => a + (b - a) * e;
           const sv = L(p.from.sv, p.to.s * p.to.vis);
-          setProp(p.g, { x: L(p.from.x, p.to.x), y: L(p.from.y, p.to.y) + Math.sin(Math.PI * e) * (p.lift || 0), z: L(p.from.z, p.to.z), rx: L(p.from.rx, p.to.rx), ry: L(p.from.ry, p.to.ry), rz: L(p.from.rz, p.to.rz), s: 1, vis: sv, closed: e < 0.5 ? p.from.closed : p.to.closed });
+          setProp(p.g, { x: L(p.from.x, p.to.x), y: L(p.from.y, p.to.y) + Math.sin(Math.PI * e) * (p.lift || 0), z: L(p.from.z, p.to.z), rx: L(p.from.rx, p.to.rx), ry: L(p.from.ry, p.to.ry), rz: L(p.from.rz, p.to.rz), s: 1, vis: sv, closed: e < 0.5 ? p.from.closed : p.to.closed, len: p.to.len ? L(p.from.len, p.to.len) : undefined });
         });
         parts.forEach((p) => {
           const k = clamp01((t - p.delay) / dur);
