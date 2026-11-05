@@ -586,7 +586,35 @@
     return { step1, step2: [...b1, ...b2, top] };
   }
 
+  // ── 9차 ───────────────────────────────────
+  // 아웃 파로: 반으로 정확히 나눠 위 덩어리 카드가 맨 위에 오도록 한 장씩 엇갈려 끼운다
+  function outFaro(deck) {
+    const h = deck.length / 2;
+    return deck.slice(0, h).flatMap((c, i) => [c, deck[h + i]]);
+  }
+  // 몇 번 아웃 파로를 하면 처음 순서로 돌아오는지
+  function faroPeriod(n) {
+    const start = Array.from({ length: n }, (_, i) => i);
+    let d = outFaro(start), k = 1;
+    while (d.some((v, i) => v !== i)) { d = outFaro(d); k++; }
+    return k;
+  }
+  // 구부린 카드: 맨 아래에 구부린 카드, 맨 위에 관객 카드를 둔 채 아무 데나 컷한 뒤,
+  // 구부린 카드 아래에서 다시 컷하면 관객 카드가 맨 위로 온다.
+  function crimpLocate(deck, cutAt) {
+    const afterCut = [...deck.slice(cutAt), ...deck.slice(0, cutAt)];
+    const at = afterCut.indexOf(deck[deck.length - 1]);
+    const final = [...afterCut.slice(at + 1), ...afterCut.slice(0, at + 1)];
+    return { afterCut, final };
+  }
+  // 아홉 곱하기 숫자 근: 1 이상 어떤 수에 9를 곱하고 자릿수를 한 자리가 될 때까지 더하면 9
+  function digitRoot(n) { while (n > 9) n = String(n).split('').reduce((a, d) => a + Number(d), 0); return n; }
+  const russiaNumber = (n) => digitRoot(n * 9) - 5;
+  // 떨어지는 지폐: 길이 cm만큼 떨어지는 데 걸리는 시간(초)
+  const fallTime = (cm) => Math.sqrt((2 * cm) / 980);
+
   const api = {
+    outFaro, faroPeriod, crimpLocate, digitRoot, russiaNumber, fallTime,
     clockTap, doubleUndercut,
     kruskalPathBy, kruskalDeckBy, hwKruskalValue, binaryQuestions, touchCode,
     fourPiles, digitTriangle, gaussSum, times11,

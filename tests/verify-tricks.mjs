@@ -16,6 +16,7 @@ import '../js/tricks-kf5.js';
 import '../js/tricks-kf6.js';
 import '../js/tricks-kf7.js';
 import '../js/tricks-kf8.js';
+import '../js/tricks-kf9.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -769,6 +770,35 @@ check('시계 두드리기·더블 언더컷·힌두 글림프스: 1~12 모두 �
     assert.equal(new Set(ys.map((y) => y.toFixed(4))).size, ys.length, `${id} 높이 겹침`);
     assert.equal(ys.length, Object.values(after).filter((o) => o.k === 'card').length, `${id} 한 더미`);
   });
+});
+
+check('파로·구부린 카드·러시아·떨어지는 지폐: 8장은 3번, 52장은 8번에 제자리, 어디서 컷해도 관객 카드가 맨 위, 1~10 모두 4', () => {
+  assert.equal(L.faroPeriod(8), 3);
+  assert.equal(L.faroPeriod(52), 8);
+  ['faro-restore', 'hw-faro'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const ids = Object.values(t.kf.start).filter((o) => o.k === 'card').map((o) => o.id);
+    let d = ids;
+    for (let k = 0; k < 3; k++) {
+      d = L.outFaro(d);
+      assert.equal(d.length, ids.length);
+      if (k < 2) assert.notDeepEqual(d, ids, `${id} ${k + 1}번째에 벌써 제자리`);
+    }
+    assert.deepEqual(d, ids, id);
+  });
+  for (let n = 3; n <= 52; n++) {
+    const deck = Array.from({ length: n }, (_, i) => i);
+    for (let cut = 0; cut < n; cut++) {
+      const r = L.crimpLocate(deck, cut);
+      assert.equal(r.final[0], 0);
+      assert.equal(r.final.at(-1), n - 1);
+      // 컷한 뒤 구부린 카드 바로 다음이 관객 카드 (맨 아래면 맨 위가 관객 카드)
+      const at = r.afterCut.indexOf(n - 1);
+      assert.equal(r.afterCut[(at + 1) % n], 0);
+    }
+  }
+  for (let n = 1; n <= 10; n++) assert.equal(L.russiaNumber(n), 4);
+  assert.ok(L.fallTime(6.8) < 0.2);
 });
 
 const P3D = await import('../src/proto3d.js');
