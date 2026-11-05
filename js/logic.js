@@ -505,7 +505,21 @@
   // 강요 행렬: 칸 값 = 줄 값 + 칸 값. 줄마다 하나씩, 칸이 겹치지 않게 고르면 합은 언제나 같다.
   const forceMatrix = (rowVals, colVals) => rowVals.map((r) => colVals.map((c) => r + c));
 
+  // ── 숫자 마술 6 ───────────────────────────
+  // 부르는 달로 컷하기: 순환 덱에서 맨 위 달 top을 target으로 만들려면 위에서 몇 장을 아래로 보내야 하는지
+  const cutToMonth = (top, target) => (target - top + 12) % 12;
+  // 달력 세로 네 칸의 합 S → 첫 날짜
+  const calendarColumn = (S) => (S - 42) / 4;
+  // 네 자리 완전제곱수의 제곱근 (10~99)
+  function squareRoot(N) {
+    const tens = Math.floor(Math.sqrt(Math.floor(N / 100)));
+    const cand = { 0: [0, 0], 1: [1, 9], 4: [2, 8], 5: [5, 5], 6: [4, 6], 9: [3, 7] }[N % 10];
+    const mid = tens * (tens + 1) * 100 + 25; // (tens5)²
+    return tens * 10 + (N > mid ? cand[1] : cand[0]);
+  }
+
   const api = {
+    cutToMonth, calendarColumn, squareRoot,
     sixteen, missingMonth, phoneCalc, forceMatrix,
     threeDice, oddHand, LO_SHU,
     fibo10, lightningSum, monthCodes, weekdayOf, square5, twelvePiles,

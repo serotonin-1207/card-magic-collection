@@ -12,6 +12,7 @@ import '../js/tricks-kf1.js';
 import '../js/tricks-kf2.js';
 import '../js/tricks-kf3.js';
 import '../js/tricks-kf4.js';
+import '../js/tricks-kf5.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -687,6 +688,20 @@ check('전화번호·강요 행렬·나이 세 번: 모든 경우 성립', () =>
   const perms = (arr) => (arr.length <= 1 ? [arr] : arr.flatMap((x, i) => perms([...arr.slice(0, i), ...arr.slice(i + 1)]).map((p) => [x, ...p])));
   perms([0, 1, 2, 3]).forEach((p) => assert.equal(p.reduce((s, c, r) => s + M[r][c], 0), 40));
   for (let n = 10; n <= 99; n++) assert.equal(n * 7 * 1443, Number(`${n}${n}${n}`));
+});
+
+check('부르는 달로 컷·달력 세로 네 칸·제곱근·언제나 9: 모든 경우 성립', () => {
+  for (let at = 0; at < 24; at++) {
+    const d = L.cut([0, 1].flatMap((r) => L.MONTHS.map((m) => `H${m}${L.HWATU_KINDS[m][r]}`)), at);
+    for (let t = 1; t <= 12; t++) assert.equal(L.monthOf(L.cut(d, L.cutToMonth(L.monthOf(d[0]), t))[0]), t);
+  }
+  for (let d = 1; d <= 10; d++) assert.equal(L.calendarColumn(d + (d + 7) + (d + 14) + (d + 21)), d);
+  for (let n = 10; n <= 99; n++) assert.equal(L.squareRoot(n * n), n);
+  for (let a = 1; a <= 9; a++) for (let b = 0; b <= 9; b++) {
+    if (a === b) continue;
+    const diff = Math.abs((10 * a + b) - (10 * b + a));
+    assert.equal(String(diff).split('').reduce((s, c) => s + Number(c), 0), 9);
+  }
 });
 
 const P3D = await import('../src/proto3d.js');
