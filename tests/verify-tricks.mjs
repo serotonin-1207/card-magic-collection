@@ -19,6 +19,7 @@ import '../js/tricks-kf8.js';
 import '../js/tricks-kf9.js';
 import '../js/tricks-kf10.js';
 import '../js/tricks-kf11.js';
+import '../js/tricks-kf12.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -859,6 +860,30 @@ check('패 돌리기·글자 수 걷기·기호 표·ㄱ자 동전·회전 역�
   // 회전 역설: 굴러간 둘레 길이 / 굴리는 동전 둘레 + 공전 1바퀴
   assert.equal(L.rollingTurns(1, 1), 2);
   assert.equal(L.rollingTurns(3, 1), 4);
+});
+
+check('바셰·가짜 동전·동전 탑·드 브라위언: 모든 경우 성립', () => {
+  const perms = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+  const lefts = perms.map((p) => L.bachetObjects(p));
+  assert.equal(new Set(lefts).size, 6);
+  perms.forEach((p) => assert.deepEqual(L.bachetDecode(L.bachetObjects(p)), p));
+  // 앱의 표가 계산과 같은지
+  const table = TRICKS.find((x) => x.id === 'bachet-objects').kf.start.table.txt;
+  const rows = [...table.matchAll(/(\d): (\d)·(\d)·(\d)/g)];
+  assert.equal(rows.length, 6);
+  rows.forEach(([, left, a, b, c]) => assert.deepEqual(L.bachetDecode(Number(left)), [a - 1, b - 1, c - 1], `표 ${left}`));
+  for (let f = 0; f < 9; f++) assert.equal(L.findHeavy(f).found, f);
+  const oh = L.coinOverhang(6);
+  assert.ok(oh.stable && oh.topLeft > 0);
+  assert.ok(!L.coinOverhang(6, 1.05).stable);
+  // 앱 장면의 마지막 위치가 계산과 같다
+  const t = TRICKS.find((x) => x.id === 'coin-overhang');
+  const last = t.kf.steps.at(-1).state;
+  oh.x.forEach((x, k) => assert.ok(Math.abs(last[`c${k}`].x - x * 0.39) < 1e-9, `동전 ${k}`));
+  const pats = new Set();
+  for (let i = 0; i < 8; i++) pats.add([0, 1, 2].map((k) => L.DEBRUIJN[(i + k) % 8]).join(''));
+  assert.equal(pats.size, 8);
+  pats.forEach((p) => { const i = L.deBruijnFind(p); assert.equal([0, 1, 2].map((k) => L.DEBRUIJN[(i + k) % 8]).join(''), p); });
 });
 
 const P3D = await import('../src/proto3d.js');

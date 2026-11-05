@@ -689,7 +689,47 @@
   // 동전 여섯 개 ㄱ자: 한 줄에 놓인 동전 수(같은 자리에 겹친 것도 센다)
   const lineCount = (coins, line) => coins.filter(([x, z]) => line(x, z)).length;
 
+  // ── 12차 ───────────────────────────────────
+  // 바셰의 세 물건: 세 사람에게 바둑돌 1·2·3개, 24개 중 남은 18개를 둔다.
+  // owners[k]: k번째 물건(가·나·다)을 가진 사람(0·1·2). 가 주인은 가진 만큼, 나 주인은 두 배, 다 주인은 네 배를 더 가져간다.
+  function bachetObjects(owners) {
+    const has = [1, 2, 3];
+    return 24 - 6 - owners.reduce((s, who, k) => s + has[who] * (1 << k), 0);
+  }
+  // 남은 개수로 누가 무엇을 가졌는지 되찾는다
+  function bachetDecode(left) {
+    const perms = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+    return perms.find((p) => bachetObjects(p) === left) || null;
+  }
+  // 가짜 동전(무거운 것) 9개 중 저울 두 번: 3개씩 두 묶음을 달고, 찾은 묶음에서 1개씩 단다
+  function findHeavy(fake) {
+    const weigh = (a, b) => Math.sign(a.filter((i) => i === fake).length - b.filter((i) => i === fake).length);
+    const groups = [[0, 1, 2], [3, 4, 5], [6, 7, 8]];
+    const w1 = weigh(groups[0], groups[1]);
+    const g = w1 > 0 ? groups[0] : w1 < 0 ? groups[1] : groups[2];
+    const w2 = weigh([g[0]], [g[1]]);
+    return { found: w2 > 0 ? g[0] : w2 < 0 ? g[1] : g[2], weighings: 2, first: w1, second: w2 };
+  }
+  // 탁자 밖으로 뻗는 동전 탑: 위에서 i번째 동전은 바로 아래 동전보다 1/(2i)만큼(지름 단위) 더 나가고,
+  // 맨 아래 동전은 탁자 끝보다 1/(2n)만큼 나간다. 안전하게 safety배만 내민다.
+  // 돌려주는 x는 맨 아래부터 각 동전 가운데의 위치(탁자 끝 = 0, 바깥이 +)
+  function coinOverhang(n, safety = 0.9) {
+    const c = new Array(n + 2);
+    c[n] = safety / (2 * n) - 0.5;
+    for (let i = n - 1; i >= 1; i--) c[i] = c[i + 1] + safety / (2 * i);
+    const com = (i) => { let t = 0; for (let k = 1; k <= i; k++) t += c[k]; return t / i; };
+    let stable = com(n) <= 0;
+    for (let i = 1; i < n; i++) if (com(i) > c[i + 1] + 0.5) stable = false;
+    const xs = [];
+    for (let i = n; i >= 1; i--) xs.push(c[i]);
+    return { x: xs, topLeft: c[1] - 0.5, stable };
+  }
+  // 드 브라위언 고리: 앞뒤 8개를 둥글게 놓으면 연달아 놓인 세 개의 모양이 모두 다르다
+  const DEBRUIJN = 'HHHTHTTT';
+  const deBruijnFind = (pattern, seq = DEBRUIJN) => [...seq].findIndex((_, i) => [0, 1, 2].map((k) => seq[(i + k) % seq.length]).join('') === pattern);
+
   const api = {
+    bachetObjects, bachetDecode, findHeavy, coinOverhang, DEBRUIJN, deBruijnFind,
     dealHands, stackForDealer, wordWalk, rollingTurns, minusDigits, lineCount,
     dominoSet, dominoChain, coinTriangle, intuitionSplit,
     outFaro, faroPeriod, crimpLocate, digitRoot, russiaNumber, fallTime,
