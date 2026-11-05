@@ -44,6 +44,7 @@ import '../js/tricks-kf33.js';
 import '../js/tricks-kf34.js';
 import '../js/tricks-kf35.js';
 import '../js/tricks-kf36.js';
+import '../js/tricks-kf37.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1692,6 +1693,34 @@ check('손가락 곱셈·뒤러의 마방진: 모든 경우 성립', () => {
   // 마주 보는 자리(가운데 대칭)의 합은 17
   for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) assert.equal(D[r][c] + D[3 - r][3 - c], 17);
   assert.deepEqual([D[3][1], D[3][2]], [15, 14]);
+});
+
+check('27장 마술·요세푸스·사물함: 모든 경우 성립', () => {
+  for (let n = 1; n <= 27; n++) {
+    const plan = L.gergonnePlan(n);
+    for (let s = 0; s < 27; s++) {
+      let d = Array.from({ length: 27 }, (_, i) => i);
+      plan.forEach((pl) => { d = L.gergonneRound(d, s, pl); });
+      assert.equal(d.indexOf(s), n - 1, `n=${n} s=${s}`);
+    }
+  }
+  for (let n = 1; n <= 200; n++) {
+    const jo = L.josephusOrder(n);
+    assert.equal(jo.last, L.josephus(n), `n=${n}`);
+    assert.equal(jo.out.length, n - 1);
+    assert.equal(new Set([...jo.out, jo.last]).size, n);
+  }
+  assert.deepEqual(L.josephusOrder(10).out, [2, 4, 6, 8, 10, 3, 7, 1, 9]);
+  for (let n = 1; n <= 200; n++) {
+    const sq = [];
+    for (let k = 1; k * k <= n; k++) sq.push(k * k);
+    assert.deepEqual(L.lockers(n), sq, `n=${n}`);
+  }
+  ['gergonne-27', 'hw-gergonne-27', 'dribble-force', 'hw-dribble-force'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const ids = Object.values(t.kf.start).filter((o) => o.k === 'card').map((o) => o.id);
+    assert.equal(new Set(ids).size, ids.length, id);
+  });
 });
 
 const P3D = await import('../src/proto3d.js');

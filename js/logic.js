@@ -1152,7 +1152,36 @@
   // 뒤러의 마방진(1514)
   const DURER = [[16, 3, 2, 13], [5, 10, 11, 8], [9, 6, 7, 12], [4, 15, 14, 1]];
 
+  // ── 37차분 ──
+  // 27장 마술(제르곤): 엎어서 셋으로 나눠 놓은 뒤 고른 더미를 place(0 위, 1 가운데, 2 아래)에 넣어 모은다
+  const gergonneRound = (deck, chosen, place) => {
+    const piles = [[], [], []];
+    deck.forEach((c, i) => piles[i % 3].unshift(c));
+    const k = piles.findIndex((pl) => pl.includes(chosen));
+    const others = [0, 1, 2].filter((j) => j !== k).map((j) => piles[j]);
+    others.splice(place, 0, piles[k]);
+    return others.flat();
+  };
+  // 원하는 자리 n(1~27): n-1을 3진법으로(일의 자리부터) 쓰되 둘째 판은 엎어 놓으며 순서가 뒤집혀 2-d
+  const gergonnePlan = (n) => { const m = n - 1; return [m % 3, 2 - (Math.floor(m / 3) % 3), Math.floor(m / 9)]; };
+  // 요세푸스: 원으로 놓고 1번부터 하나 건너 하나씩(2, 4, …) 뺄 때 빠지는 순서와 남는 자리
+  const josephusOrder = (n) => {
+    const ring = Array.from({ length: n }, (_, i) => i + 1);
+    const out = [];
+    let i = 1;
+    while (ring.length > 1) { i %= ring.length; out.push(ring.splice(i, 1)[0]); i += 1; }
+    return { out, last: ring[0] };
+  };
+  const josephus = (n) => { let p = 1; while (p * 2 <= n) p *= 2; return 2 * (n - p) + 1; };
+  // 사물함(동전 뒤집기): k번째 판에 k의 배수 자리를 뒤집는다. 홀수 번 뒤집힌 자리
+  const lockers = (n) => {
+    const flips = Array(n + 1).fill(0);
+    for (let k = 1; k <= n; k++) for (let j = k; j <= n; j += k) flips[j] += 1;
+    return flips.map((f, j) => j).filter((j) => j > 0 && flips[j] % 2 === 1);
+  };
+
   const api = {
+    gergonneRound, gergonnePlan, josephusOrder, josephus, lockers,
     fingerMult, DURER,
     invisibleMate,
     dealStop, pirates, square50,
