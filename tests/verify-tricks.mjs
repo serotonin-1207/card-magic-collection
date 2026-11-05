@@ -39,6 +39,7 @@ import '../js/tricks-kf28.js';
 import '../js/tricks-kf29.js';
 import '../js/tricks-kf30.js';
 import '../js/tricks-kf31.js';
+import '../js/tricks-kf32.js';
 
 const { Logic: L, TRICKS } = globalThis;
 const rng = L.seeded(7);
@@ -1570,6 +1571,26 @@ check('한 번 달기·몇 번째 날·팜 체인지·옆면 선: 모든 경우 
     assert.equal(hidden[0].slice(1), t.marks[0].slice(1), id);
     assert.ok(shown.length >= 6);
   });
+});
+
+check('자리 바꾸기·두 동전 확률·25 곱하기: 모든 경우 성립', () => {
+  // 자리 바꾸기: 관객 손의 카드는 처음 맨 위(관객 카드), 덱 맨 위에는 보여 준 카드
+  ['card-transpose', 'hw-transpose'].forEach((id) => {
+    const t = TRICKS.find((x) => x.id === id);
+    const s0 = t.kf.start;
+    const top = Object.entries(s0).filter(([, o]) => o.k === 'card').sort((p, q) => q[1].y - p[1].y)[0][0];
+    assert.equal(top, 's', id);
+    const shown = t.kf.steps[1].state; // 더블 리프트 순간: 보이는 앞면은 x
+    const faces = Object.entries(shown).filter(([, o]) => o.k === 'card' && o.face).map(([k]) => k);
+    assert.deepEqual(faces, ['x'], id);
+    const end = t.kf.steps.at(-1).state;
+    assert.ok(end.s.face && end.s.x < -0.5, id);
+  });
+  // 두 동전: 4가지 중 섞임 2가지
+  const all = ['HH', 'HT', 'TH', 'TT'];
+  assert.equal(all.filter((o) => o[0] !== o[1]).length / all.length, 0.5);
+  // 25 곱하기: 4로 나눈 몫 × 100 + 나머지 × 25
+  for (let n = 1; n <= 2000; n++) assert.equal(Math.floor(n / 4) * 100 + (n % 4) * 25, n * 25);
 });
 
 const P3D = await import('../src/proto3d.js');
