@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { cardGeometry, hwatuBackCanvas, hwatuCanvas } from './card3d.js';
 import { buildProp } from './props3d.js';
+import { direction, compose, visualFrame, gesture, handPose, delayOf } from './choreography.js';
 import { dieRot, isHwatu } from './core3d.js';
 
 const PI = Math.PI;
@@ -62,6 +63,7 @@ export function blocking(frame, aspect, tilt, sizes) {
 
 export async function createPerformance(host, trick, signal, onFailure) {
   const art=globalThis.DeckArt;
+  const d=direction(trick.id);
   const frames=[...trick.show,...trick.steps.flatMap(step=>step.frames)];
   const items=frames.flatMap(f=>f.cards);
   const multi=items.some(i=>i.blue);
@@ -78,7 +80,7 @@ export async function createPerformance(host, trick, signal, onFailure) {
   const scene=new Scene();
   const camera=new OrthographicCamera(-WIDTH/2,WIDTH/2,1,-1,.05,30);
   // 위에서는 숫자가 잘 보이고, 입체 소품은 낮은 카메라에서 옆면이 드러난다.
-  const tilt=items.some(i=>['cup','glass','ball','hand','die','pencil'].includes(i.p)) ? .88 : items.some(i=>i.p==='coin') ? 1.07 : 1.22;
+  const tilt=d.angle;
   camera.position.set(0,10*Math.sin(tilt),10*Math.cos(tilt));
   camera.lookAt(0,0,0);
   const sun=new DirectionalLight('#fff1d9',2.18);
@@ -120,7 +122,7 @@ export async function createPerformance(host, trick, signal, onFailure) {
     let obj=objects.get(key);
     if (!obj) {
       const ratio = item.pwp && item.php ? item.pwp*aspect/item.php : .46/.28;
-      const body=p ? buildProp({kind:p,side,txt,gold,color,water,...(p==='note'?{w:.28*ratio,h:.28}:{})},keep,texture)
+      const body=p ? buildProp({trick:trick.id,slot:id,kind:p,side,txt,gold,color,water,...(p==='note'?{w:.28*ratio,h:.28}:{})},keep,texture)
         : new Mesh(hw.has(id)?hwGeo:geo,[edge,edge,edge]);
       if (p==='note') body.scale.x=.46/(.28*ratio);
       body.castShadow=body.receiveShadow=true;
@@ -139,6 +141,11 @@ export async function createPerformance(host, trick, signal, onFailure) {
     }
     return obj;
   };
+  // 손이 따로 배치되지 않은 덱 장면에서는 실제로 이동하는 카드 가장자리를 짚는다.
+  const guide=items.some(i=>!i.p) && !items.some(i=>i.p==='hand') &&
+    ['cut','glide','rise','flip','snap','fan','pinch','deal','count','cascade'].includes(d.mode)
+    ? buildProp({kind:'hand',side:'R'},keep,texture) : null;
+  if (guide) { scene.add(guide); guide.scale.setScalar(.99); guide.visible=false; }
   let raf=0, last, aspect, active=true;
   let previous=new Map();
   function render(frame, instant=false, slow=false) {
@@ -156,40 +163,70 @@ export async function createPerformance(host, trick, signal, onFailure) {
     last={w,h,frame};
     const next=new Map();
     objects.forEach(({root})=>root.visible=false);
-    const poses=blocking(frame,aspect,tilt,globalThis.CardUI.PROP_SIZE);
+    const poses=blocking(visualFrame(trick,frame),aspect,tilt,globalThis.CardUI.PROP_SIZE);
+    compose(poses,d,WIDTH,WIDTH/aspect);
+    // 비법 테두리도 보정된 물체와 같은 좌표에 둔다.
+    for (const node of host.querySelectorAll('.pc')) {
+      const b=poses.find(o=>o.id===node.dataset.id);
+      if (!b) continue;
+      node.style.setProperty('--dx',(50+b.x*100/WIDTH-b.item.x)+'%');
+      node.style.setProperty('--dy',(50+b.y*aspect*100/WIDTH-b.item.y)+'%');
+    }
     const moving=poses.map((to,i)=>{
       const obj=make(to.item);
       obj.root.visible=true;
-      const origin = first && !to.item.p ? {...to,x:0,z:.28,level:.26+i*.007,yaw:-.18} : to;
-      const from=previous.get(to.id) || (to.item.hl ? {...origin,item:{...to.item,hl:false}} : origin);
-      const delay=first && !to.item.p ? Math.min(i*19,260,(frame.ms||2000)*.16) : 0;
+      const origin = first && trick.id==='finger-multiply' && to.item.p==='hand' ? {...to,x:to.x*1.9} :
+        first && !to.item.p ? {...to,x:0,z:.28,level:.26+i*.007,yaw:-.18} :
+        to.item.p==='note' ? {...to,item:{...to.item,txt:null},level:to.level+.042} : to;
+      const from=previous.get(to.id) || (first && to.id==='right0' && to.closed ? {...origin,closed:0} : to.item.hl ? {...origin,item:{...to.item,hl:false}} : origin);
+      const delay=delayOf(d,to,i,poses.length);
       next.set(to.id,to);
       return {obj,from,to,delay};
     });
+    const lead=guide && moving.filter(o=>!o.to.item.p && previous.has(o.to.id))
+      .map(o=>({...o,dist:Math.hypot(o.from.x-o.to.x,o.from.z-o.to.z)+Math.abs(o.from.rx-o.to.rx)*.17}))
+      .sort((a,b)=>b.dist-a.dist)[0];
     previous=next;
     const duration=instant || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 :
-      Math.min(Math.max(frame.mv||630,slow?1100:0),(frame.ms||2000)*.78*(slow?1.8:1));
+      Math.min(Math.max(frame.mv||(['snap','switch'].includes(d.mode)?530:810),slow?1290:0),(frame.ms||2000)*.78*(slow?1.8:1));
     const start=performance.now();
     function draw(time) {
       let done=true;
       for(const {obj:{body,root},from:a,to:b,delay} of moving) {
-        const t=duration?clamp((time-start-delay)/duration):1;
+        const t=duration?clamp(((time-start)/duration-delay)/(1-delay)):1;
         if(t<1) done=false;
-        const k=t*t*(3-2*t), arc=Math.sin(k*PI);
+        const u=d.mode==='drop' && b.item.p!=='hand' ? t*t : t;
+        const k=u*u*(3-2*u), arc=Math.sin(k*PI);
         const mix=key=>a[key]+(b[key]-a[key])*k;
         const travel=Math.min(1,Math.hypot(a.x-b.x,a.z-b.z));
         const flip=Math.abs(a.rx-b.rx)>.5 || Math.abs(a.rz-b.rz)>.5;
-        const lift=flip?Math.min(.56,b.depth*.52):travel*(b.item.p ? .07 : .17);
+        const delta=gesture(d,a,b,k,travel,flip);
         // 이동 중 가장자리가 빛을 받도록 손목으로 카드를 살짝 돌리듯 기울인다.
         const featured=b.item.hl && !a.item.hl && !b.item.strip;
         const tip=b.item.p?0:arc*((b.x-a.x)*.077 + (featured ? .19 : 0));
         const flourish=featured && ['coin','note',undefined].includes(b.item.p) ? .087*arc : 0;
-        root.position.set(mix('x'),mix('level')+lift*arc+flourish,mix('z'));
-        root.rotation.y=mix('yaw');
+        root.position.set(mix('x')+delta.x,mix('level')+delta.y+flourish,mix('z')+delta.z);
+        root.rotation.y=mix('yaw')+delta.ry;
         root.scale.set(mix('sx'),mix('sy'),mix('sz'));
         root.scale.multiplyScalar(1+flourish);
-        body.rotation.set(mix('rx'),0,mix('rz')+tip);
-        body.userData.curl?.(mix('closed'));
+        body.rotation.set(mix('rx')+delta.rx,0,mix('rz')+tip+delta.rz);
+        const close=a.closed<b.closed ? clamp((t-.15)/.85) : clamp(t/.82);
+        body.userData.curl?.(a.closed+(b.closed-a.closed)*close,handPose(d.mode),mix('roll'),trick.id);
+      }
+      if (guide) {
+        const phase=duration ? clamp((time-start)/duration) : 1;
+        guide.visible=lead?.dist>.31 && phase>0 && phase<1;
+        if (guide.visible) {
+          const contact=lead.obj.root.position;
+          const reach=Math.min(1,phase*4,(1-phase)*4);
+          const rest=1-reach*reach*(3-2*reach);
+          const side=contact.x>1 ? -1:1;
+          const edge=lead.to.depth*.45;
+          guide.position.set(contact.x+side*(.12+rest*.18),contact.y+.27,
+            contact.z+edge+.46+rest*(WIDTH/aspect+1));
+          guide.rotation.set(-.06,-side*.23,PI,'YXZ');
+          guide.userData.curl(.48*reach,'pinch');
+        }
       }
       renderer.render(scene,camera);
       if(!done) raf=requestAnimationFrame(tick);

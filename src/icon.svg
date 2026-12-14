@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>마술 모음</title>
+  <defs>
+    <radialGradient id="stage" cx=".4" cy=".2" r=".88">
+      <stop stop-color="#176854"/><stop offset=".62" stop-color="#093c34"/><stop offset="1" stop-color="#062723"/>
+    </radialGradient>
+    <linearGradient id="gold" x1=".18" y1="0" x2=".7" y2="1">
+      <stop stop-color="#ffe9a3"/><stop offset=".34" stop-color="#efb957"/><stop offset=".61" stop-color="#fff1b3"/><stop offset="1" stop-color="#cf8737"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1=".45" x2="1" y2="1">
+      <stop stop-color="#fffef3"/><stop offset="1" stop-color="#f5e1b4"/>
+    </linearGradient>
+    <linearGradient id="ink" x1=".25" y1=".1" x2=".74" y2="1">
+      <stop stop-color="#146451"/><stop offset=".8" stop-color="#07302a"/>
+    </linearGradient>
+    <path id="star" d="M0 -50 C6 -16 12 -7 42 0 Q8 5 0 50 Q-7 7 -42 0 C-12 -7 -6 -16 0 -50Z"/>
+    <path id="spade" d="M0 -95 C-17 -60 -81 -29 -81 15 A42 42 0 0 0 -10 47 Q-13 72 -35 84 L35 84 Q13 72 10 47 A42 42 0 0 0 81 15 C81 -29 17 -60 0 -95Z"/>
+    <path id="ace" fill-rule="evenodd" d="M-17 17 L-4 -17 H4 L17 17 H8 L6 10 H-6 L-8 17Z M-4 3 H4 L0 -9Z"/>
+    <filter id="lift" x="-.5" y="-.5" width="2" height="2">
+      <feDropShadow dx="1" dy="9" stdDeviation="8" flood-color="#001510" flood-opacity=".56"/>
+    </filter>
+  </defs>
+  <rect id="background" width="512" height="512" fill="url(#stage)"/>
+  <g id="mark">
+    <g transform="rotate(-19 210 278)" filter="url(#lift)">
+      <rect x="103" y="131" width="214" height="294" rx="24" fill="url(#gold)"/>
+      <rect x="116" y="144" width="188" height="268" rx="15" fill="url(#ink)"/>
+      <path d="M210 158 H148 Q147 175 130 176 V380 Q147 381 148 398 H272 Q273 381 290 380 V176 Q273 175 272 158Z" fill="none" stroke="url(#gold)" stroke-width="4"/>
+      <use href="#star" transform="translate(156 224) scale(.47)" fill="url(#gold)"/>
+    </g>
+    <g transform="rotate(13 300 269)" filter="url(#lift)">
+      <rect x="185" y="111" width="230" height="320" rx="26" fill="#c08848"/>
+      <rect x="185" y="105" width="230" height="320" rx="26" fill="url(#paper)" stroke="#fff5cd" stroke-width="3"/>
+      <use href="#ace" transform="translate(220 143)" fill="#083f36"/>
+      <use href="#ace" transform="translate(380 387) rotate(180)" fill="#083f36"/>
+      <use href="#spade" transform="translate(300 267) scale(1.07)" fill="url(#ink)"/>
+      <use href="#star" transform="translate(300 266) scale(.84)" fill="url(#gold)"/>
+    </g>
+    <use href="#star" transform="translate(154 90) scale(.87)" fill="url(#gold)"/>
+    <use href="#star" transform="translate(87 119) scale(.44)" fill="#ffe7a1"/>
+  </g>
+</svg>

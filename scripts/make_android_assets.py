@@ -1,95 +1,42 @@
-"""Android 아이콘과 시작 화면, 스토어 그래픽을 만든다. 실행: python scripts/make_android_assets.py (Pillow 필요)"""
-import sys
-from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+"""앱 아이콘과 안드로이드 시작 화면을 같은 SVG에서 빌드한다. Playwright Chromium 필요."""
+import struct
+from make_icons import ROOT, build, render
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from make_icons import BACK, BRASS, FELT, GROUND, IVORY, RED, draw_icon, heart, rounded_card  # noqa: E402
-
-ROOT = Path(__file__).resolve().parent.parent
-RES = ROOT / "android" / "app" / "src" / "main" / "res"
+RES = ROOT / "android/app/src/main/res"
 STORE = ROOT / "store"
-GROUND_HEX = "#17121c"
-
-LEGACY = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
-FOREGROUND = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
+DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
 
 
-def card_pair(S):
-    """배경 없는 카드 두 장. 적응형 아이콘의 안전 영역(가운데 66%) 안에 들어간다."""
-    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    w = int(S * 0.27)
-    h = int(w * 1.4)
-    cx, cy = S // 2, S // 2
-    pad = int(h * 0.4)
-    back, _ = rounded_card((w, h), BACK, 0)
-    ImageDraw.Draw(back).rounded_rectangle((pad, pad, pad + w, pad + h), radius=int(w * 0.09), outline=IVORY, width=max(2, int(w * 0.05)))
-    rotated = back.rotate(17, resample=Image.BICUBIC)
-    img.alpha_composite(rotated, (cx - int(w * 0.34) - rotated.width // 2, cy - rotated.height // 2))
-    front, _ = rounded_card((w, h), IVORY, 0)
-    fd = ImageDraw.Draw(front)
-    heart(fd, pad + w / 2, pad + h / 2, w * 0.62, RED)
-    fd.rounded_rectangle((pad, pad, pad + w, pad + h), radius=int(w * 0.09), outline=BRASS, width=max(2, int(w * 0.03)))
-    rotated = front.rotate(-11, resample=Image.BICUBIC)
-    img.alpha_composite(rotated, (cx + int(w * 0.2) - rotated.width // 2, cy - rotated.height // 2))
-    return img
+def android_assets(page):
+    for name, density in DENSITIES.items():
+        folder = RES / f"mipmap-{name}"
+        size = int(48*density)
+        render(page, folder/"ic_launcher.png", size, size=.95)
+        render(page, folder/"ic_launcher_round.png", size, size=.91, circle=True)
+        render(page, folder/"ic_launcher_foreground.png", int(108*density),
+               size=.685, background="transparent")
 
-
-def foreground(px):
-    ss = 4
-    S = px * ss
-    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    ImageDraw.Draw(img).ellipse((S * 0.19, S * 0.19, S * 0.81, S * 0.81), fill=FELT)
-    img.alpha_composite(card_pair(S))
-    return img.resize((px, px), Image.LANCZOS)
-
-
-def round_icon(px):
-    icon = draw_icon(px)
-    mask = Image.new("L", (px * 4, px * 4), 0)
-    ImageDraw.Draw(mask).ellipse((0, 0, px * 4, px * 4), fill=255)
-    out = Image.new("RGBA", (px, px), (0, 0, 0, 0))
-    out.paste(icon, (0, 0), mask.resize((px, px), Image.LANCZOS))
-    return out
-
-
-def splash_files():
-    logo = foreground(432)
+    # 기존 리소스의 기기별 화면 크기를 사용한다.
     for path in RES.glob("drawable*/splash.png"):
-        w, h = Image.open(path).size
-        canvas = Image.new("RGBA", (w, h), GROUND)
-        size = int(min(w, h) * 0.42)
-        canvas.alpha_composite(logo.resize((size, size), Image.LANCZOS), ((w - size) // 2, (h - size) // 2))
-        canvas.convert("RGB").save(path)
+        with path.open("rb") as source:
+            width, height = struct.unpack(">II", source.read(24)[16:24])
+        render(page, path, width, height, size=.32, background="#0d1110")
+
+    STORE.mkdir(exist_ok=True)
+    render(page, STORE/"icon-512.png", 512)
+    page.set_viewport_size({"width":1024, "height":500})
+    page.evaluate("""() => {
+        document.body.style.background="linear-gradient(112deg,#081c19,#0d493b)";
+        document.querySelector('#background').style.display='none';
+        document.querySelector('svg').style.cssText='position:absolute;right:46px;top:26px;width:448px;height:448px';
+        document.body.insertAdjacentHTML('beforeend',
+            '<div style="position:absolute;left:64px;top:146px;color:#f7ebca;font-family:Malgun Gothic,sans-serif">' +
+            '<b style="font-size:66px">마술 모음</b>' +
+            '<div style="margin-top:15px;font-size:29px;color:#ffda89">카드·화투·동전·숫자 마술 494가지</div>' +
+            '<div style="margin-top:8px;font-size:27px">3D로 보고 비법까지 배웁니다</div></div>');
+    }""")
+    page.screenshot(path=STORE/"feature-graphic-1024x500.png")
 
 
-def feature_graphic():
-    W, H = 1024, 500
-    img = Image.new("RGBA", (W, H), GROUND)
-    d = ImageDraw.Draw(img)
-    d.ellipse((560, -130, 1180, 630), fill=FELT)
-    img.alpha_composite(card_pair(760).resize((640, 640), Image.LANCZOS), (440, -70))
-    bold = ImageFont.truetype("C:/Windows/Fonts/malgunbd.ttf", 72)
-    reg = ImageFont.truetype("C:/Windows/Fonts/malgun.ttf", 30)
-    d.text((64, 150), "마술 모음", font=bold, fill=(243, 236, 221, 255))
-    d.text((68, 262), "화투·카드·동전·숫자 마술 494가지", font=reg, fill=BRASS)
-    d.text((68, 308), "3D로 보고 비법까지 배웁니다", font=reg, fill=(171, 158, 180, 255))
-    img.convert("RGB").save(STORE / "feature-graphic-1024x500.png")
-
-
-for name, px in LEGACY.items():
-    folder = RES / f"mipmap-{name}"
-    draw_icon(px).save(folder / "ic_launcher.png")
-    round_icon(px).save(folder / "ic_launcher_round.png")
-for name, px in FOREGROUND.items():
-    foreground(px).save(RES / f"mipmap-{name}" / "ic_launcher_foreground.png")
-
-(RES / "values" / "ic_launcher_background.xml").write_text(
-    f'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">{GROUND_HEX}</color>\n</resources>\n',
-    encoding="utf-8",
-)
-splash_files()
-STORE.mkdir(exist_ok=True)
-feature_graphic()
-draw_icon(512).convert("RGB").save(STORE / "icon-512.png")
-print("android assets written")
+if __name__ == "__main__":
+    build(android_assets)

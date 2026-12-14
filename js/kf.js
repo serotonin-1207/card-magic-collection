@@ -39,12 +39,12 @@
         items.push(C(o.id, x, y, { s: o.s || 0.62, ...(o.face ? { up: 1 } : {}), ...(isHw(o.id) ? { hw: 1 } : {}), ...base }));
       } else {
         const p = { p: o.k, s: o.s || 1, ...base };
-        if (o.k === 'coin') Object.assign(p, { side: o.face === false ? 't' : 'h', gold: o.gold });
+        if (o.k === 'coin') Object.assign(p, { side: o.face === false ? 't' : 'h', gold: o.gold, stand:o.stand });
         if (o.k === 'die') p.v = o.v;
         if (o.k === 'cup') p.down = o.down !== false;
-        if (o.k === 'hand') Object.assign(p, { side: o.side, closed: o.closed ? 1 : 0 });
+        if (o.k === 'hand') Object.assign(p, { side: o.side, palm:o.palm, closed: o.closed ? 1 : 0 });
         if (o.k === 'note') Object.assign(p, { txt: o.txt, big: o.big, pwp: (o.w || 0.46) * 31, php: (o.h || 0.28) * 44 });
-        if (o.k === 'band' || o.k === 'ball') p.color = o.color;
+        if (o.k === 'band' || o.k === 'ball' || o.k === 'rope') p.color = o.color;
         if (o.k === 'rope') Object.assign(p, { pwp: (o.len || 0.8) * 31, php: 4 });
         if (o.k === 'cloth') Object.assign(p, { color: o.color, pwp: (o.w || 0.55) * 31, php: (o.w || 0.55) * 44 });
         if (o.k === 'bill') Object.assign(p, { color: o.color, txt: o.txt });

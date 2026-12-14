@@ -1,6 +1,7 @@
 // 3D 보기. three.js로 그리고, npm run build:3d 로 js/proto3d.js 한 파일에 묶는다.
 // 장면(scenes3d.js)은 "카드 상태가 이렇게 바뀐다"는 단계 목록이고, 이 엔진은 바뀌기 전과 후의 위치 사이를 움직여 보여 준다.
 import {
+  Box3,
   CanvasTexture,
   CircleGeometry,
   Color,
@@ -17,12 +18,14 @@ import {
   WebGLRenderer,
 } from 'three';
 import { CARD_T, apply, isHwatu, newState, pileOf } from './core3d.js';
+import { studyDirection, handPose } from './choreography.js';
 import { buildProp } from './props3d.js';
 import { SCENARIOS, cardsOf } from './scenes3d.js';
 
 import { hwatuCanvas, hwatuBackCanvas, cardGeometry } from './card3d.js';
 export { createPerformance } from './performance.js';
 export { SCENARIOS };
+export const studyTip = key => studyDirection(key,SCENARIOS[key]).note;
 
 const CARD_W = 0.63;
 const HWATU_W = 0.54;
@@ -93,6 +96,15 @@ const clamp01 = (k) => Math.min(1, Math.max(0, k));
 export async function mount(host, key, { onSay = () => {}, onView = () => {}, slow = false, onPosition = () => {}, signal } = {}) {
   const sc = SCENARIOS[key];
   const T = sc.t || CARD_T;
+  const d=studyDirection(key,sc);
+  function transform(state,id){
+    const out=transformOf(sc,state,id);
+    if ((d.id==='standing-card'||d.id==='hw-standing') && out.pos.y>.25) {
+      out.pos.y=.442;
+      out.rotX+=1.42;
+    }
+    return out;
+  }
   try {
     await document.fonts.load('700 40px "Gowun Batang"');
   } catch (e) { /* 글꼴이 없으면 기본 세리프로 그린다 */ }
@@ -182,7 +194,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
   const propIds = Object.keys(propSpecs);
   const props = {};
   propIds.forEach((id) => {
-    const g = buildProp({ ...propSpecs[id], mark: (sc.marks || []).includes(id) }, keep, texture);
+    const g = buildProp({ trick:d.id, slot:id, ...propSpecs[id], mark: (sc.marks || []).includes(id) }, keep, texture);
     scene.add(g);
     props[id] = g;
   });
@@ -195,7 +207,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
       g.userData.rope.scale.y = p.len / g.userData.ropeBase;
       g.userData.curLen = p.len;
     }
-    g.userData.curl?.(Number(p.closed || 0));
+    g.userData.curl?.(Number(p.closed || 0),handPose(d.mode),0,d.id);
   };
   const meshOf = (id) => meshes[id] || props[id];
 
@@ -207,11 +219,12 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
   });
 
   // ── 단계대로 움직이기 ──
-  const firstView = (sc.views || ['diag'])[0];
-  const want = { ...VIEWS[firstView] };
-  const now = { ...VIEWS[firstView] };
+  const firstView = d.view;
+  const studyViews = {...VIEWS,diag:{az:0,el:Math.min(1.09,d.angle*.78)}};
+  const want = { ...studyViews[firstView] };
+  const now = { ...studyViews[firstView] };
   const setView = (name) => {
-    Object.assign(want, VIEWS[name] || VIEWS.diag);
+    Object.assign(want, studyViews[name] || studyViews.diag);
     onView(name);
   };
 
@@ -228,7 +241,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     state = newState(sc);
     events = sc.plan(sc);
     allIds.forEach((id) => {
-      const t = transformOf(sc, state, id);
+      const t = transform(state, id);
       meshes[id].position.copy(t.pos);
       meshes[id].rotation.set(t.rotX, t.rotY, 0);
     });
@@ -256,7 +269,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
       pivot = pileCenter(sc, state, hint.pivot);
     }
     const dur = hint.dur * slowMul;
-    const parts = hint.cards.map((c) => ({ ...c, m: meshes[c.id], from: before[c.id], to: transformOf(sc, state, c.id), delay: (c.delay || 0) * slowMul }));
+    const parts = hint.cards.map((c) => ({ ...c, m: meshes[c.id], from: before[c.id], to: transform(state, c.id), delay: (c.delay || 0) * slowMul }));
     // 소품은 이전 모양에서 새 상태로 옮겨 간다. 손을 쥐고 펴는 것은 중간에 바꾼다.
     const propParts = (hint.props || []).map((c) => {
       const g = props[c.id];
@@ -274,7 +287,10 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
           const e = ease(k);
           const L = (a, b) => a + (b - a) * e;
           const sv = L(p.from.sv, p.to.s * p.to.vis);
-          setProp(p.g, { x: L(p.from.x, p.to.x), y: L(p.from.y, p.to.y) + Math.sin(Math.PI * e) * (p.lift || 0), z: L(p.from.z, p.to.z), rx: L(p.from.rx, p.to.rx), ry: L(p.from.ry, p.to.ry), rz: L(p.from.rz, p.to.rz), s: 1, vis: sv, closed: L(p.from.closed, Number(p.to.closed || 0)), len: p.to.len ? L(p.from.len, p.to.len) : undefined });
+          const hand=!!p.g.userData.curl;
+          const swing=hand ? Math.sin(2*Math.PI*e)*Math.sin(Math.PI*e) : 0;
+          const grip=clamp01(p.from.closed < p.to.closed ? (k-.16)/.84 : k/.83);
+          setProp(p.g, { x: L(p.from.x, p.to.x), y: L(p.from.y, p.to.y) + Math.sin(Math.PI * e) * (p.lift || (hand ? .052:0)), z: L(p.from.z, p.to.z), rx: L(p.from.rx, p.to.rx)+swing*.17, ry: L(p.from.ry, p.to.ry)+swing*.108, rz: L(p.from.rz, p.to.rz), s: 1, vis: sv, closed:p.from.closed+(Number(p.to.closed||0)-p.from.closed)*grip, len: p.to.len ? L(p.from.len, p.to.len) : undefined });
         });
         parts.forEach((p) => {
           const k = clamp01((t - p.delay) / dur);
@@ -349,7 +365,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     index = 0;
     while (index < end) apply(state, events[index++]);
     for (const id of allIds) {
-      const t = transformOf(sc, state, id);
+      const t = transform(state, id);
       meshes[id].position.copy(t.pos);
       meshes[id].rotation.set(t.rotX,t.rotY,0);
     }
@@ -357,6 +373,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     wait = 0;
     onSay(events.slice(0,index).reverse().find(ev=>ev.say)?.say || sc.intro);
     report();
+    placeCamera(1000);
     draw();
   }
 
@@ -367,15 +384,62 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
   let width = 1;
   let height = 1;
 
+  // 프레임 안에서 실제로 보이는 물체의 여덟 모서리로 카메라 거리를 정한다.
+  // 뒤집는 중간의 각도와 돌출부도 포함하고, 수동 확대는 이 거리에서 시작한다.
+  const bounds = new Box3(), point = new Vector3(), axis = new Vector3();
+  const horizontal = new Vector3(), vertical = new Vector3();
+  let fitRadius=0;
+  // 줄의 양 끝을 실제 소품 좌표에 고정한다. 손목을 기울이거나 중간에서 정지해도 유지된다.
+  const up=new Vector3(0,1,0), startPoint=new Vector3(), endPoint=new Vector3();
+  function connect(rod,fixed,moving,offset){
+    const cord=rod.userData.rope;
+    startPoint.copy(fixed.position);
+    startPoint.x+=offset;
+    endPoint.copy(moving.position);
+    rod.worldToLocal(startPoint);
+    rod.worldToLocal(endPoint);
+    cord.position.lerpVectors(startPoint,endPoint,.5);
+    endPoint.sub(startPoint);
+    cord.scale.y=endPoint.length()/rod.userData.ropeBase;
+    cord.quaternion.setFromUnitVectors(up,endPoint.normalize());
+  }
   function placeCamera(dt) {
-    const k = Math.min(1, dt * 0.005);
-    now.az += (want.az - now.az) * k;
-    now.el += (want.el - now.el) * k;
-    camera.position.set(
-      lookAt.x + radius / zoom * Math.cos(now.el) * Math.sin(now.az),
-      lookAt.y + radius / zoom * Math.sin(now.el),
-      lookAt.z + radius / zoom * Math.cos(now.el) * Math.cos(now.az),
-    );
+    if(d.id==='coupled-pendulums'){
+      connect(props.sa,props.bar,props.a,-.4);
+      connect(props.sb,props.bar,props.b,.4);
+    }
+    if(d.id==='chevreul-pendulum')connect(props.st,props.R,props.bob,0);
+    if(d.id==='paddle-move'){
+      for(const band of [props.b1,props.b2])band.quaternion.copy(props.pen.quaternion);
+    }
+    if(d.id==='one-hand-knot'||d.id==='self-knot'){
+      const rope=props.rope||props.cloth;
+      rope.rotation.set(0,0,Math.PI/2);
+      rope.position.y=props.R.position.y-rope.userData.curLen/2;
+    }
+    const k=Math.min(1,dt*.005);
+    now.az+=(want.az-now.az)*k;
+    now.el+=(want.el-now.el)*k;
+    axis.set(Math.cos(now.el)*Math.sin(now.az),Math.sin(now.el),Math.cos(now.el)*Math.cos(now.az));
+    horizontal.set(Math.cos(now.az),0,-Math.sin(now.az));
+    vertical.crossVectors(axis,horizontal);
+    const v=Math.tan(camera.fov*Math.PI/360)*.9;
+    let needed=radius;
+    for(const obj of [...Object.values(meshes),...Object.values(props)]){
+      if (!obj.visible || obj.position.y<-.4) continue;
+      bounds.setFromObject(obj);
+      if (bounds.isEmpty()) continue;
+      for(let i=0;i<8;i++){
+        point.set((i&1 ? bounds.min:bounds.max).x,(i&2 ? bounds.min:bounds.max).y,(i&4 ? bounds.min:bounds.max).z).sub(lookAt);
+        const dist=Math.max(Math.abs(point.dot(horizontal))/camera.aspect,Math.abs(point.dot(vertical)))/v;
+        needed=Math.max(needed,point.dot(axis)+dist);
+      }
+    }
+    fitRadius=Math.max(needed,fitRadius+(needed-fitRadius)*k*.25);
+    if(dt>=999) fitRadius=needed;
+    camera.position.copy(lookAt).addScaledVector(axis,fitRadius/zoom);
+    scene.fog.near=fitRadius/zoom+1.5;
+    scene.fog.far=fitRadius/zoom+10;
     camera.lookAt(lookAt);
   }
 
@@ -406,11 +470,12 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     // 장면의 카드가 잘리지 않을 거리
     const tan = Math.tan((camera.fov * Math.PI) / 360);
     radius = Math.max(sc.minR || 2.4, (sc.fit || 1.02) / (tan * camera.aspect), (sc.fitV || 0) / tan);
+    if (d.view==='top') radius=Math.max(radius, (sc.fitV || sc.fit || 1.02)*1.08/tan);
     // 안개는 카드보다 먼 테이블 끝만 가리도록 카메라 거리에 맞춘다
     scene.fog.near = radius + 1.5;
     scene.fog.far = radius + 9;
     camera.updateProjectionMatrix();
-    if (state) draw();
+    if (state) { placeCamera(1000); draw(); }
   }
   const ro = new ResizeObserver(resize);
   ro.observe(host);
@@ -450,8 +515,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     if (playing || Math.abs(want.az-now.az)+Math.abs(want.el-now.el)>.0001) {
       const moving = playing && wait <= 0;
       step(dt);
-      placeCamera(dt);
-      if (moving || Math.abs(want.az-now.az)+Math.abs(want.el-now.el)>.00001) draw();
+      if (moving || Math.abs(want.az-now.az)+Math.abs(want.el-now.el)>.00001) { placeCamera(dt); draw(); }
     }
     raf = requestAnimationFrame(frame);
   }
@@ -493,6 +557,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     restart() {
       playing = true;
       reset();
+      placeCamera(1000);
       draw();
     },
     destroy() {

@@ -28,7 +28,29 @@ function prop3(o) {
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-export function kfScene(kf) {
+// 손가락 계산 마술에서 2D 자릿수 막대를 3D 손가락 관절로 표시한다.
+function countingHands(kf,id){
+  const nine=id==='nine-fingers';
+  function pose(st) {
+    const out={};
+    for(const [name,o] of Object.entries(st)){
+      if(o.k==='pencil') continue;
+      out[name]=o.txt==='왼손'||o.txt==='오른손' ? {...o,z:.69} : o;
+    }
+    if(id==='finger-multiply'){
+      out.left={k:'hand',side:'L',x:-.41,z:-.04,y:.14,r:90,palm:'down',s:1.22};
+      out.right={k:'hand',side:'R',x:.41,z:.06,y:.14,r:-90,palm:'down',s:1.22};
+      return out;
+    }
+    if(nine)out.left={k:'hand',side:'L',x:-.62,s:1.45,y:.085};
+    out.right={k:'hand',side:'R',x:nine?.72:.6,s:1.45,y:.085,closed:!!st[nine?'f7':'f2'].hide};
+    return out;
+  }
+  return {...kf,start:pose(kf.start),steps:kf.steps.map(s=>({...s,state:pose(s.state)}))};
+}
+
+export function kfScene(kf,id) {
+  if(['nine-fingers','binary-fingers','finger-multiply'].includes(id)) kf=countingHands(kf,id);
   const { start, steps } = kf;
   const names = Object.keys(start);
   const cardNames = names.filter((n) => isCard(start[n]));

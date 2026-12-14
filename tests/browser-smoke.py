@@ -74,6 +74,7 @@ with sync_playwright() as playwright:
     assert page.inner_text("#count") == "장면 4/7"
     page.click('.orbit-link')
     page.wait_for_function("!!document.querySelector('#gl')?.scene")
+    assert page.inner_text('.study-tip span') == '세 줄을 모았다가 한 장만 공개'
     end = page.get_attribute('#seek','max')
     page.locator('#seek').fill(end)
     assert page.evaluate("document.querySelector('#gl').scene.position.index") == int(end)

@@ -855,3 +855,7 @@ progress::-webkit-progress-value { background:var(--brass); }
 #note-dialog { width:min(94%,560px); border:1px solid #ba95559c; border-radius:18px; background:var(--ground); padding:18px; }
 #note-dialog::backdrop { background:#020e0bbc; }
 #note-dialog p { white-space:pre-wrap; background:var(--ivory); color:#162921; border-radius:8px; font:700 19px/1.7 var(--display); padding:14px; margin:0 0 14px; text-align:center; }
+
+.in-3d .pc { left:var(--dx,0); top:var(--dy,0); }
+.study-tip { padding:10px 14px; border-left:2px solid var(--brass); background:#12221d; color:var(--ink); font-size:14px; }
+.study-tip b { font-size:12px; color:var(--brass); margin-right:10px; }

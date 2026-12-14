@@ -12,7 +12,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
-  TorusGeometry,
+  TorusGeometry, TorusKnotGeometry,
 } from 'three';
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -140,7 +140,15 @@ function handGroup(skin, skinDark, side, mat) {
   const inner = new Group();
   if (side === 'L') inner.scale.x = -1;
   g.add(inner);
-  const palm = new Mesh(new RoundedBoxGeometry(.284,.078,.30,4,.038), skin);
+  // 손목으로 갈수록 좁아지는 손바닥. 손등 중앙과 엄지두덩을 약간 볼록하게 만든다.
+  const handShape = new RoundedBoxGeometry(.279,.078,.30,6,.038);
+  const pos=handShape.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const z=pos.getZ(i), u=(z+.15)/.30, x=pos.getX(i), y=pos.getY(i);
+    pos.setXYZ(i,x*(1-.28*u*u)+.011*u,y*(1.18-.22*(x/.14)**2),z+.016*(x/.14)**2);
+  }
+  handShape.computeVertexNormals();
+  const palm = new Mesh(handShape, skin);
   palm.position.z=.016;
   inner.add(palm);
   const wrist = new Mesh(new CapsuleGeometry(.07,.096,5,12),skin);
@@ -159,6 +167,12 @@ function handGroup(skin, skinDark, side, mat) {
   thenar.scale.set(1,.65,1.37);
   thenar.position.set(-.084,.002,.045);
   inner.add(thenar);
+  const nail=mat({color:'#eac2ac',roughness:.45});
+  function nailAt(parent, z, y, size){
+    const n=new Mesh(new RoundedBoxGeometry(size,.006,size*1.26,2,.003),nail);
+    n.position.set(0,y,z);
+    parent.add(n);
+  }
   const fingers=[];
   // 마디마다 회전축을 앞 마디 끝에 연결한다.
   for (const [i,len] of [.188,.21,.195,.154].entries()) {
@@ -173,6 +187,7 @@ function handGroup(skin, skinDark, side, mat) {
       segment.rotation.x=Math.PI/2;
       segment.position.z=-len*portion/2;
       joint.add(segment);
+      if(j===2) nailAt(joint,-len*portion*.81,i===3?-.025:-.028,i===3?.031:.038);
       chain.push(joint);
       parent=joint;
     }
@@ -181,17 +196,45 @@ function handGroup(skin, skinDark, side, mat) {
   const thumb = new Group();
   thumb.position.set(-.108,.008,.085);
   inner.add(thumb);
-  const digit=new Mesh(new CapsuleGeometry(.036,.135,6,12),skin);
-  digit.rotation.x=Math.PI/2;
-  digit.position.z=-.067;
-  thumb.add(digit);
-  g.userData.curl=(v)=>{
-    fingers.forEach((chain,i)=>chain.forEach((j,k)=>{
-      j.rotation.x=[1.18,1.78,1.17][k]*v;
-      if (!k) j.rotation.y=(1.5-i)*.085*(1-v);
-    }));
-    thumb.position.y=.008+.129*v;
-    thumb.rotation.set(.19+.1*v,.83-1.76*v,0);
+  const distal=new Group();
+  distal.position.z=-.084;
+  thumb.add(distal);
+  for(const [parent,len,r] of [[thumb,.084,.038],[distal,.072,.033]]){
+    const digit=new Mesh(new CapsuleGeometry(r,len,5,12),skin);
+    digit.rotation.x=Math.PI/2;
+    digit.position.z=-len/2;
+    parent.add(digit);
+  }
+  nailAt(distal,-.055,-.032,.045);
+  const sat=x=>Math.max(0,Math.min(1,x));
+  const ease=x=>x*x*(3-2*x);
+  // 약지와 소지부터 접고, 엄지는 손가락 뒤에 따라온다.
+  g.userData.curl=(amount, pose='rest', load=0, trick='')=>{
+    const v=sat(amount), hold=pose==='pinch', fist=pose==='fist';
+    const roll=pose==='roll';
+    fingers.forEach((chain,i)=>{
+      const fold=trick==='nine-fingers' ? i===0 : trick==='binary-fingers' ? i===1||i===2 : true;
+      const flex=fold && ease(sat((v-(3-i)*.056)/.832));
+      const relaxed=[.048,.066,.095,.142][i];
+      const grip=hold && !i ? .52 : fist ? .94 : 1;
+      const touching=trick==='finger-multiply' && i===(side==='L'?2:1);
+      const rock=roll ? .32*Math.exp(-((i-load)**2)*2.8) : 0;
+      for(let k=0;k<3;k++) {
+        const j=chain[k];
+        const bend=trick==='finger-multiply' ? (touching ? .03 : .43) : relaxed*(1-flex)+grip*flex;
+        j.rotation.x=[1.12,1.64,1.05][k]*bend + rock*(k?-.60:1);
+        if(!k) {
+          const cross=trick==='aristotle-illusion' ? [-.4,.4,0,0][i] : 0;
+          j.rotation.y=(1.5-i)*.105*(1-flex)+cross;
+          if(cross && i===0) j.rotation.x+=.31;
+        }
+      }
+    });
+    const u=['nine-fingers','binary-fingers'].includes(trick)?0:ease(sat((v-.17)/.83));
+    thumb.position.set(-.099+.016*u,.006+.045*u,.076-.027*u);
+    thumb.rotation.set(.16+.7*u,(hold ? .74:.92)-(hold ? .98:1.44)*u,-.66*u);
+    distal.rotation.x=.12+.4*u;
+    distal.rotation.y=-.12-.55*u;
     g.userData.grip=v;
   };
   g.userData.curl(0);
@@ -240,14 +283,45 @@ export function buildProp(spec, keep, texture) {
       break;
     }
     case 'ball':
+      if(['one-hand-knot','self-knot'].includes(spec.trick)){
+        const tied=add(new Mesh(keep(new TorusKnotGeometry(.054,.021,90,10,2,3)),mat({color:spec.color||'#d9c49a'})));
+        tied.rotation.x=-Math.PI/2;
+        break;
+      }
       add(new Mesh(keep(new SphereGeometry(0.055, 24, 16)), mat({ color: spec.color || '#d23a2e', roughness: 0.8 })));
       break;
     case 'band':
+      if (spec.trick==='paddle-move') {
+        const wrap=add(new Mesh(keep(new CylinderGeometry(.088,.088,.053,24)),mat({color:'#b7202e'})));
+        wrap.rotation.z=Math.PI/2;
+        for (const x of [-.03,.03]){
+          const rim=add(new Mesh(keep(new TorusGeometry(.085,.008,8,24)),mat({color:'#ffe7ae'})));
+          rim.position.x=x;rim.rotation.y=Math.PI/2;
+        }
+        break;
+      }
       add(new Mesh(keep(new TorusGeometry(spec.r || 0.11, 0.012, 10, 48)), mat({ color: spec.color || '#e8892b', roughness: 0.7 })));
       break;
     case 'note': {
       const w = spec.w || 0.46, h = spec.h || 0.28;
       const paper = mat({ color: '#efe6cf' });
+      if(['newton-disk','benham-disk'].includes(spec.trick) && h>.23 && w<.92){
+        const plate=canvas(256,256),ctx=plate.getContext('2d');
+        const colors=spec.trick==='benham-disk'?['#161616','#fff6e4']:['#c83e4c','#fa9247','#fad05f','#44a872','#3da0ce','#4454aa','#85429e'];
+        ctx.fillStyle='#fff9ed';ctx.fillRect(0,0,256,256);
+        if(!String(spec.txt).includes('하얗')) for(let i=0;i<colors.length;i++){
+          ctx.beginPath();ctx.moveTo(128,128);ctx.arc(128,128,127,i*Math.PI*2/colors.length,(i+1)*Math.PI*2/colors.length+.01);
+          ctx.fillStyle=colors[i];ctx.fill();
+        }
+        ctx.fillStyle='#dab36b';ctx.beginPath();ctx.arc(128,128,13,0,Math.PI*2);ctx.fill();
+        const disk=add(new Mesh(keep(new CylinderGeometry(.5,.5,.01,56)),[paper,mat({map:texture(plate)}),paper]));
+        disk.scale.set(w,1,h);
+        break;
+      }
+      if(spec.trick==='polarized-screen' && !spec.txt) {
+        add(new Mesh(keep(new BoxGeometry(w,.009,h)),mat({color:'#10131a'})));
+        break;
+      }
       add(new Mesh(keep(new BoxGeometry(w, 0.008, h)), [paper, paper, mat({ map: texture(noteCanvas(spec.txt || '', w, h)), roughness: 0.8 }), paper, paper, paper]));
       break;
     }
@@ -281,18 +355,27 @@ export function buildProp(spec, keep, texture) {
     case 'glass': {
       // 투명한 유리컵 (위가 열림). water면 물을 채운다.
       const glass = mat({ color: '#dcebf5', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, side: DoubleSide, depthWrite: false });
-      for (const [y,r] of [[.16,.15],[-.15,.12],[.089,.14]]) {
-        if (y===.089 && !spec.water) continue;
-        const edge=add(new Mesh(keep(new TorusGeometry(r,.004,6,40)),mat({ color:y===.089?'#99deff':'#ddffff',transparent:true,opacity:.8 })));
+      const organ=spec.trick==='bottle-organ';
+      const depth=organ ? .065+.067*Number(spec.slot.slice(-1)) : .24;
+      const surfaceY=depth-.15;
+      for (const [y,r] of [[.16,.15],[-.15,.12],[surfaceY,.12+.088*depth]]) {
+        if (y===surfaceY && !spec.water) continue;
+        const edge=add(new Mesh(keep(new TorusGeometry(r,.004,6,40)),mat({ color:y===surfaceY?'#99deff':'#ddffff',transparent:true,opacity:.8 })));
         edge.position.y=y; edge.rotation.x=Math.PI/2; edge.castShadow=false;
       }
       const body = add(new Mesh(keep(new CylinderGeometry(0.15, 0.12, 0.32, 32, 1, true)), glass));
       body.castShadow = false;
       const base = add(new Mesh(keep(new CylinderGeometry(0.12, 0.12, 0.012, 32)), glass));
       base.position.y = -0.154;
-      if (spec.water) {
-        const w = add(new Mesh(keep(new CylinderGeometry(0.14, 0.12, 0.24, 32)), mat({ color: '#5aa0dc', transparent: true, opacity: 0.35, roughness: 0.1, depthWrite: false })));
-        w.position.y = -0.03;
+      if (spec.trick==='density-tower'){
+        ['#d77a32','#3e9dd3','#f4d64d'].forEach((color,i)=>{
+          const layer=add(new Mesh(keep(new CylinderGeometry(.125+i*.009,.117+i*.009,.092,40)),mat({color,opacity:.66,transparent:true,depthWrite:false})));
+          layer.position.y=-.099+i*.093;
+          layer.castShadow=false;
+        });
+      } else if (spec.water) {
+        const w = add(new Mesh(keep(new CylinderGeometry(.12+depth*.088, 0.12, depth, 32)), mat({ color: '#5aa0dc', transparent: true, opacity: organ ? .73 : .35, roughness: 0.1, depthWrite: false })));
+        w.position.y = depth/2-.15;
         w.castShadow = false;
       }
       break;
@@ -304,7 +387,7 @@ export function buildProp(spec, keep, texture) {
       ctx.fillStyle='#eed7a3'; ctx.fillRect(0,0,64,512);
       ctx.strokeStyle='#966d40'; ctx.lineWidth=5;
       for (let i=-64;i<=512;i+=24) { ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(64,i+48); ctx.stroke(); }
-      const r = add(new Mesh(keep(new CylinderGeometry(.014,.014,len,16)),mat({map:texture(cord),roughness:.87})));
+      const r = add(new Mesh(keep(new CylinderGeometry(.014,.014,len,16)),mat(spec.color ? {color:spec.color,roughness:.6} : {map:texture(cord),roughness:.87})));
       r.rotation.z = Math.PI / 2;
       // 장면에서 len을 바꾸면 길이 방향으로 늘이고 줄인다
       g.userData.rope = r;

@@ -1245,7 +1245,7 @@ Object.entries({ ...LAZY, ...MORE }).forEach(([key, make]) => {
 
 // js/kf.js로 적은 마술은 그 키프레임으로 3D 장면을 만든다 (마술 목록이 먼저 불러와져 있어야 한다)
 (globalThis.TRICKS || []).filter((t) => t.kf).forEach((t) => {
-  Object.defineProperty(SCENARIOS, t.proto3d, { get: once(() => kfScene(t.kf)), enumerable: true });
+  Object.defineProperty(SCENARIOS, t.proto3d, { get: once(() => kfScene(t.kf,t.id)), enumerable: true });
 });
 
 // 장면에 쓰인 모든 카드

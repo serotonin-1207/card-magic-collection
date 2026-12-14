@@ -799,6 +799,7 @@
         <button class="ghost" id="again" aria-label="다시 보기">${icon('replay')}다시</button>
       </div>
       <div id="views" class="decks" role="group" aria-label="보는 각도"></div>
+      <div class="study-tip"><b>관찰 포인트</b><span></span></div>
       <p class="hint">무대를 드래그해 시점을 돌리세요. 재생 막대를 옮기면 원하는 동작에서 멈춥니다.</p>
       <button class="btn wide" data-go="learn-${t.id}">단계별 비법 배우기</button></div>`;
     const say = main.querySelector('#say');
@@ -836,6 +837,7 @@
     import(globalThis.CARD_3D_URL || new URL('js/proto3d.js', document.baseURI).href)
       .then((mod) => {
         if (!alive) return null;
+        main.querySelector('.study-tip span').textContent=mod.studyTip(key);
         viewsEl.innerHTML = mod.viewsOf(key).map(([name, label]) => `<button data-view="${name}" aria-pressed="false">${label}</button>`).join('');
         return mod.mount(main.querySelector('#gl'), key, { signal:controller.signal, onPosition, onSay: (text) => { say.textContent = text; }, onView: markView, slow: !!store.slow });
       })

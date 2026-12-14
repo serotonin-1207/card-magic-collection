@@ -1804,6 +1804,70 @@ check('3D 공연과 단계별 비법의 전체 프레임에서 소품, 방향, �
   }
 });
 
+const {directions} = await import('../src/directions.js');
+const {direction,compose,gesture,delayOf,visualFrame} = await import('../src/choreography.js');
+check('마술별 시점과 동작이 전체 공연과 모든 비법 단계에서 유효함', () => {
+  assert.deepEqual(Object.keys(directions).sort(), TRICKS.map(t=>t.id).sort());
+  const tips=new Set();
+  const width=.63/.155;
+  let total=0, samples=0;
+  for(const t of TRICKS){
+    const d=direction(t.id);
+    assert.ok(d.note && !tips.has(d.note), t.id);
+    assert.ok(d.angle>0 && d.angle<Math.PI/2);
+    tips.add(d.note);
+    const aspect=t.id==='twenty-one'?1.17:1.5;
+    for (const frames of [t.show,...t.steps.map(s=>s.frames)]){
+      const past=new Map();
+      for(const frame of frames){
+        const poses=blocking(visualFrame(t,frame),aspect,d.angle,globalThis.CardUI.PROP_SIZE);
+        compose(poses,d,width,width/aspect);
+        total++;
+        poses.forEach((b,i)=>{
+          const a=past.get(b.id)||b;
+          const delay=delayOf(d,b,i,poses.length);
+          assert.ok(delay>=0 && delay<1,t.id);
+          for(const [k,x] of Object.entries(b)) if (k!=='item' && k!=='mode' && k!=='id')
+            assert.ok(Number.isFinite(x), t.id+' '+k);
+          const travel=Math.min(1,Math.hypot(a.x-b.x,a.z-b.z));
+          for (const k of [0,.18,.4,.5,.64,.85,1]){
+            const delta=gesture(d,a,b,k,travel,Math.abs(a.rx-b.rx)>.5 || Math.abs(a.rz-b.rz)>.5);
+            for(const v of Object.values(delta)) {
+              assert.ok(Number.isFinite(v),t.id);
+              if(k===0 || k===1) assert.ok(Math.abs(Math.sin(v/2))<1e-8, t.id+' 끝 위치');
+            }
+            samples++;
+          }
+          past.set(b.id,b);
+        });
+      }
+    }
+  }
+  console.log('장면', total, '동작 표본', samples);
+});
+check('손가락 계산은 해당 손가락이 접히고 프렌치 드롭에서 숨긴 동전은 보이지 않음',()=>{
+  for(const id of ['nine-fingers','binary-fingers','finger-multiply']){
+    const t=TRICKS.find(t=>t.id===id);
+    const f=visualFrame(t,t.show.at(-1));
+    assert.ok(!f.cards.some(c=>c.p==='pencil'));
+    const hands=f.cards.filter(c=>c.p==='hand');
+    assert.equal(hands.length,id==='binary-fingers'?1:2);
+    if(id!=='finger-multiply')assert.equal(hands.at(-1).closed,1);
+  }
+  const t=TRICKS.find(t=>t.id==='french-drop'), d=direction(t.id);
+  const sizes=t.show.map(f=>{
+    const poses=blocking(f,1.5,d.angle,globalThis.CardUI.PROP_SIZE);
+    compose(poses,d,4.06,2.71);
+    return poses.find(o=>o.item.p==='coin').sx>0;
+  });
+  assert.deepEqual(sizes,[true,true,false,false,true]);
+});
+check('클래식 팜에서 쥐고 손등을 보이는 동안에는 동전이 관객에게 노출되지 않음',()=>{
+  const palm=TRICKS.find(t=>t.id==='classic-palm');
+  assert.deepEqual(palm.show.map(f=>f.cards.some(o=>o.p==='coin')), [true,false,false,true]);
+  assert.ok(palm.steps[2].frames[0].cards.some(o=>o.p==='coin'&&o.xr));
+});
+
 const P3D = await import('../src/proto3d.js');
 const where = (s) => {
   const ids = [...Object.values(s.piles).flat(), ...Object.keys(s.free)];
