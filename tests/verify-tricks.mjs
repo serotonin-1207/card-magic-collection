@@ -1779,6 +1779,31 @@ check('조사: 틀에서 만든 문장의 을/를·과/와가 앞 글자에 맞�
   assert.deepEqual(bad, []);
 });
 
+await import('../js/stage.js');
+const { blocking } = await import('../src/performance.js');
+check('3D 공연과 단계별 비법의 전체 프레임에서 소품, 방향, 쌓는 순서와 좌표 유지', () => {
+  for (const t of TRICKS) {
+    for (const frame of [...t.show, ...t.steps.flatMap(step => step.frames)]) {
+      for (const angle of [.88,1.22]) {
+        const aspect = t.id === 'twenty-one' ? 1.17 : 1.5;
+        const poses = blocking(frame,aspect,angle,globalThis.CardUI.PROP_SIZE);
+        assert.equal(poses.length,frame.cards.length);
+        poses.forEach((pose,i)=>{
+          const item = frame.cards[i];
+          assert.equal(pose.id,item.id);
+          for (const [key,n] of Object.entries(pose)) {
+            if (key !== 'id' && key !== 'item') assert.ok(Number.isFinite(n), t.id+' '+item.id+' '+key);
+          }
+          assert.ok(pose.sx>0 && pose.sy>0 && pose.sz>0 && pose.level>0);
+          if (!item.p) assert.equal(pose.rx===Math.PI,!!(item.up || item.xr));
+          if (item.p==='coin') assert.equal(pose.rx===Math.PI,item.side==='t');
+          if (item.p==='cup') assert.equal(pose.rx===Math.PI,item.down===false);
+        });
+      }
+    }
+  }
+});
+
 const P3D = await import('../src/proto3d.js');
 const where = (s) => {
   const ids = [...Object.values(s.piles).flat(), ...Object.keys(s.free)];

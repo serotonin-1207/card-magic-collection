@@ -38,6 +38,20 @@
 
   const RIBBON = { 1: '#c8263a', 2: '#c8263a', 3: '#c8263a', 4: '#a8483a', 5: '#a8483a', 7: '#a8483a', 6: '#27508f', 9: '#27508f', 10: '#27508f', 12: '#7a1626' };
 
+  // 달과 종류를 작은 패에서도 구분하는 열끗 그림
+  const ink = (d,fill='#192724') => '<path d="'+d+'" fill="'+fill+'"/>';
+  const birds = (x,y) => '<g transform="translate('+x+' '+y+')">'+ink('M-12 -6Q-6 -6 0 0Q6 -6 12 -6L2 2L0 5L-2 2Z')+'</g>';
+  const tenPoint = {
+    2: () => ink('M4 22L17 23Q27 11 35 20L42 22L35 24Q27 40 14 25Z','#688135') + ink('M11 22Q21 15 28 27L18 26Z')+dot(31,21,1.3,'#181a1b'),
+    4: () => birds(29,12),
+    5: () => line('M3 54Q24 27 47 54M3 59Q24 32 47 59','#993d25',3)+line('M11 47V60M39 47V60M25 41V53','#522917',2),
+    6: () => ink('M29 20C5 0 15 37 25 30C18 42 34 39 30 27C48 41 51 8 29 20Z','#d99126')+line('M29 20L28 32M29 20L25 14M29 20L34 15','#28231e',1.5),
+    7: () => ink('M5 59Q9 37 28 46L37 40L38 47L48 53L45 58L34 57L31 64H28V59L18 58L14 64H10V56Z')+dot(36,51,1,'#ffe2ad'),
+    8: () => dot(34,22,12,'#e9b042')+birds(27,24)+birds(15,35),
+    9: () => ink('M13 13H45Q43 26 31 27V30H39V34H19V30H27V27Q15 26 13 13Z','#b22234')+line('M15 16H43','#ffd988',1.6),
+    10: () => ink('M8 41Q24 38 29 43L35 26L46 29L38 34L34 46L30 62H27L26 50H15L12 63H9L11 46Z','#6f311d')+line('M36 29L30 19V11M31 22L25 18V14M37 27L40 14L45 10M40 19L46 16','#522e1c',1.8),
+    12: () => birds(33,21),
+  };
   function hwatuArt(month, kind) {
     let over = '';
     if (kind === 'G') {
@@ -49,7 +63,9 @@
     } else if (kind === 'R') {
       over = `<rect x="4" y="66" width="42" height="12" rx="2" fill="#c8263a"/><text x="25" y="75.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">쌍피</text>`;
     }
-    return `<svg class="hw-art" viewBox="0 0 50 80" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${MONTH_ART[month]()}${over}</svg>`;
+    const foil = '<rect x=".8" y=".8" width="48.4" height="78.4" rx="2" fill="none" stroke="#b68c45" stroke-width="1.1"/>';
+    const detail = kind==='Y' ? tenPoint[month]?.() || '' : kind==='G' && month===8 ? dot(22,28,13,'#e5ac37') : '';
+    return `<svg class="hw-art" viewBox="0 0 50 80" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${MONTH_ART[month]()}${detail}${over}${foil}</svg>`;
   }
 
   const parse = (id) => {
@@ -166,6 +182,32 @@
 
     destroy() {
       if (this.ro) this.ro.disconnect();
+      this.controller?.abort();
+    }
+
+    async performance(trick, enabled, notify) {
+      this.controller?.abort();
+      this.live = null;
+      if (!enabled) return notify('off');
+      const controller = this.controller = new AbortController();
+      const signal = controller.signal;
+      const fail = () => {
+        if (signal.aborted) return;
+        controller.abort();
+        this.live = null;
+        notify('fallback');
+      };
+      this.fail = fail;
+      notify('pending');
+      try {
+        const mod = await import(globalThis.CARD_3D_URL || new URL('js/proto3d.js', document.baseURI).href);
+        if (signal.aborted) return;
+        const live = await mod.createPerformance(this.el, trick, signal, fail);
+        if (signal.aborted) return live.destroy();
+        this.live = live;
+        if (this.frame) live.render(this.frame, true, this.slow);
+        notify('on');
+      } catch { fail(); }
     }
 
     make(item) {
@@ -295,6 +337,9 @@
         }
       });
 
+      if (this.live) {
+        try { this.live.render(frame, instant, this.slow); } catch { this.fail(); }
+      }
       this.labelLayer.innerHTML = frame.labels.map((l) => {
         const el = document.createElement('span');
         el.textContent = l.t;
@@ -318,6 +363,7 @@
 
     load(frames, { autoplay = true, loop = false } = {}) {
       this.stop();
+      this.stage.live?.reset();
       this.frames = frames;
       this.loop = loop;
       this.i = 0;

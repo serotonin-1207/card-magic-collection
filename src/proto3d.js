@@ -1,8 +1,6 @@
 // 3D 보기. three.js로 그리고, npm run build:3d 로 js/proto3d.js 한 파일에 묶는다.
 // 장면(scenes3d.js)은 "카드 상태가 이렇게 바뀐다"는 단계 목록이고, 이 엔진은 바뀌기 전과 후의 위치 사이를 움직여 보여 준다.
 import {
-  ExtrudeGeometry,
-  Shape,
   CanvasTexture,
   CircleGeometry,
   Color,
@@ -22,11 +20,12 @@ import { CARD_T, apply, isHwatu, newState, pileOf } from './core3d.js';
 import { buildProp } from './props3d.js';
 import { SCENARIOS, cardsOf } from './scenes3d.js';
 
+import { hwatuCanvas, hwatuBackCanvas, cardGeometry } from './card3d.js';
+export { createPerformance } from './performance.js';
 export { SCENARIOS };
 
 const CARD_W = 0.63;
 const HWATU_W = 0.54;
-const CARD_D = 0.88;
 const VIEWS = {
   diag: { az: 0, el: 0.62 },
   side: { az: 0, el: 0.2 },
@@ -86,83 +85,12 @@ function transformOf(sc, s, id) {
   return { pos, rotX: faceRot + tilt, rotY: s.yaw[id] || 0 };
 }
 
-// ── 카드 그림 ─────────────────────────────
-const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-
-// 화투 그림은 평면 화면과 같은 SVG를 그림으로 불러와 그린다
-function svgImage(svg) {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}`;
-  });
-}
-
-async function hwatuCanvas(id) {
-  const [, month, kind] = /^H(\d+)([A-Z])$/.exec(id);
-  const c = canvas(200, 326);
-  const g = c.getContext('2d');
-  g.fillStyle = '#fbf6ea';
-  g.fillRect(0, 0, 200, 326);
-  const img = await svgImage(globalThis.CardUI.hwatuArt(Number(month), kind));
-  if (img) g.drawImage(img, 0, 3, 200, 320);
-  g.fillStyle = 'rgba(251,246,234,0.92)';
-  g.fillRect(8, 8, month.length > 1 ? 50 : 34, 40);
-  g.fillStyle = '#1d1a24';
-  g.font = '700 32px "Gowun Batang", serif';
-  g.textBaseline = 'top';
-  g.fillText(month, 14, 12);
-  return c;
-}
-
-function hwatuBackCanvas() {
-  const c = canvas(200, 326);
-  const g = c.getContext('2d');
-  const grad = g.createLinearGradient(0, 0, 200, 326);
-  grad.addColorStop(0, '#b3202f');
-  grad.addColorStop(1, '#7c1320');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 200, 326);
-  g.strokeStyle = 'rgba(255,255,255,0.18)';
-  g.lineWidth = 3;
-  g.strokeRect(10, 10, 180, 306);
-  return c;
-}
-
-// 카드의 작은 곡률과 실제 두께를 분리한다. 뒤집었을 때도 인덱스가 바로 서도록 앞면의 V축을 반전한다.
-function cardGeometry(w, thickness, radius) {
-  const x = w / 2, y = CARD_D / 2, r = radius;
-  const shape = new Shape();
-  shape.moveTo(-x + r, -y);
-  shape.lineTo(x - r, -y);
-  shape.quadraticCurveTo(x, -y, x, -y + r);
-  shape.lineTo(x, y - r);
-  shape.quadraticCurveTo(x, y, x - r, y);
-  shape.lineTo(-x + r, y);
-  shape.quadraticCurveTo(-x, y, -x, y - r);
-  shape.lineTo(-x, -y + r);
-  shape.quadraticCurveTo(-x, -y, -x + r, -y);
-  const geo = new ExtrudeGeometry(shape, {depth: thickness, bevelEnabled: false, curveSegments: 4});
-  const {position, uv, normal} = geo.attributes;
-  const caps = geo.groups[0].count;
-  for (let i = 0; i < caps; i++) {
-    uv.setXY(i, .5 + position.getX(i) / w, .5 + normal.getZ(i) * position.getY(i) / CARD_D);
-  }
-  // ExtrudeGeometry의 첫 두 면은 바닥(-Z), 윗면(+Z) 순서이다.
-  geo.clearGroups();
-  geo.addGroup(0, caps / 2, 0);
-  geo.addGroup(caps / 2, caps / 2, 1);
-  geo.addGroup(caps, position.count - caps, 2);
-  return geo.translate(0, 0, -thickness / 2).rotateX(-Math.PI / 2);
-}
-
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 const clamp01 = (k) => Math.min(1, Math.max(0, k));
 
 // ── 무대 ──────────────────────────────────
 // host 안에 key 장면의 3D 무대를 만든다. WebGL을 쓸 수 없으면 예외를 던진다.
-export async function mount(host, key, { onSay = () => {}, onView = () => {}, slow = false } = {}) {
+export async function mount(host, key, { onSay = () => {}, onView = () => {}, slow = false, onPosition = () => {}, signal } = {}) {
   const sc = SCENARIOS[key];
   const T = sc.t || CARD_T;
   try {
@@ -173,6 +101,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
   const hwCanvases = {};
   await Promise.all(allIds.filter(isHwatu).map(async (id) => { hwCanvases[id] = await hwatuCanvas(id); }));
 
+  signal?.throwIfAborted();
   const renderer = new WebGLRenderer({ antialias: true });
   // 고해상도 휴대폰에서도 부드럽게 돌도록 렌더링 배율을 1.5로 제한한다
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -193,9 +122,13 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 0.5, far: 10 });
   sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.02;
+  sun.shadow.normalBias = .003;
+  sun.shadow.radius = 3;
   scene.add(sun);
   // 덱을 기울이거나 아래에서 볼 때 카드 앞면이 어둡지 않도록 아래쪽에서 약한 빛을 비춘다
+  const rim = new DirectionalLight('#c5e8ff', 1.26);
+  rim.position.set(2,1,-4);
+  scene.add(rim);
   const under = new DirectionalLight('#fff6e6', 1.3);
   under.position.set(0.6, -3, 2.2);
   scene.add(under);
@@ -262,10 +195,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
       g.userData.rope.scale.y = p.len / g.userData.ropeBase;
       g.userData.curLen = p.len;
     }
-    if (g.userData.open) {
-      g.userData.open.visible = !p.closed;
-      g.userData.closed.visible = !!p.closed;
-    }
+    g.userData.curl?.(Number(p.closed || 0));
   };
   const meshOf = (id) => meshes[id] || props[id];
 
@@ -290,9 +220,10 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
   let index;
   let current;
   let wait;
-  let playing = true;
+  let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   let slowMul = slow ? 1.8 : 1;
 
+  function report() { onPosition(index, events.length, playing); }
   function reset() {
     state = newState(sc);
     events = sc.plan(sc);
@@ -307,10 +238,11 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     wait = 1400 * slowMul;
     setView(firstView);
     onSay(sc.intro);
+    report();
   }
 
   function begin(ev) {
-    onSay(ev.say);
+    if (ev.say) onSay(ev.say);
     const before = {};
     allIds.forEach((id) => { before[id] = { pos: meshes[id].position.clone(), rotX: meshes[id].rotation.x, rotY: meshes[id].rotation.y }; });
     let pivot = null;
@@ -329,7 +261,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     const propParts = (hint.props || []).map((c) => {
       const g = props[c.id];
       const vis = g.visible ? 1 : 0;
-      return { ...c, g, delay: (c.delay || 0) * slowMul, to: { ...state.props[c.id] }, from: { x: g.position.x, y: g.position.y, z: g.position.z, rx: g.rotation.x, ry: g.rotation.y, rz: g.rotation.z, sv: g.scale.x * vis, closed: g.userData.closed ? g.userData.closed.visible : 0, len: g.userData.curLen } };
+      return { ...c, g, delay: (c.delay || 0) * slowMul, to: { ...state.props[c.id] }, from: { x: g.position.x, y: g.position.y, z: g.position.z, rx: g.rotation.x, ry: g.rotation.y, rz: g.rotation.z, sv: g.scale.x * vis, closed: g.userData.grip || 0, len: g.userData.curLen } };
     });
     const tmp = new Vector3();
     return {
@@ -342,7 +274,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
           const e = ease(k);
           const L = (a, b) => a + (b - a) * e;
           const sv = L(p.from.sv, p.to.s * p.to.vis);
-          setProp(p.g, { x: L(p.from.x, p.to.x), y: L(p.from.y, p.to.y) + Math.sin(Math.PI * e) * (p.lift || 0), z: L(p.from.z, p.to.z), rx: L(p.from.rx, p.to.rx), ry: L(p.from.ry, p.to.ry), rz: L(p.from.rz, p.to.rz), s: 1, vis: sv, closed: e < 0.5 ? p.from.closed : p.to.closed, len: p.to.len ? L(p.from.len, p.to.len) : undefined });
+          setProp(p.g, { x: L(p.from.x, p.to.x), y: L(p.from.y, p.to.y) + Math.sin(Math.PI * e) * (p.lift || 0), z: L(p.from.z, p.to.z), rx: L(p.from.rx, p.to.rx), ry: L(p.from.ry, p.to.ry), rz: L(p.from.rz, p.to.rz), s: 1, vis: sv, closed: L(p.from.closed, Number(p.to.closed || 0)), len: p.to.len ? L(p.from.len, p.to.len) : undefined });
         });
         parts.forEach((p) => {
           const k = clamp01((t - p.delay) / dur);
@@ -394,20 +326,44 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
       wait -= dt;
       return;
     }
-    if (!current) current = begin(events[index]);
+    if (!current) {
+      current = begin(events[index]);
+    }
     current.t += dt;
     if (current.update(current.t)) {
       current.finish();
       current = null;
       wait = (events[index].gap ?? 450) * slowMul;
       index += 1;
-      if (index >= events.length) reset();
+      if (index >= events.length) playing = false;
+      report();
     }
+  }
+
+  // 처음부터 해당 동작까지 상태만 계산한다. 중간 프레임이나 이전 시점은 재생하지 않는다.
+  function seek(target) {
+    const end = Math.max(0, Math.min(events.length, Math.trunc(target)));
+    playing = false;
+    state = newState(sc);
+    current = null;
+    index = 0;
+    while (index < end) apply(state, events[index++]);
+    for (const id of allIds) {
+      const t = transformOf(sc, state, id);
+      meshes[id].position.copy(t.pos);
+      meshes[id].rotation.set(t.rotX,t.rotY,0);
+    }
+    for (const id of propIds) setProp(props[id], state.props[id]);
+    wait = 0;
+    onSay(events.slice(0,index).reverse().find(ev=>ev.say)?.say || sc.intro);
+    report();
+    draw();
   }
 
   // ── 카메라: 손가락으로 끌어 돌리고, 버튼으로 각도를 고른다 ──
   const lookAt = new Vector3(...(sc.lookAt || [0, 0.12, 0]));
   let radius = 3.2;
+  let zoom = 1;
   let width = 1;
   let height = 1;
 
@@ -416,9 +372,9 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     now.az += (want.az - now.az) * k;
     now.el += (want.el - now.el) * k;
     camera.position.set(
-      lookAt.x + radius * Math.cos(now.el) * Math.sin(now.az),
-      lookAt.y + radius * Math.sin(now.el),
-      lookAt.z + radius * Math.cos(now.el) * Math.cos(now.az),
+      lookAt.x + radius / zoom * Math.cos(now.el) * Math.sin(now.az),
+      lookAt.y + radius / zoom * Math.sin(now.el),
+      lookAt.z + radius / zoom * Math.cos(now.el) * Math.cos(now.az),
     );
     camera.lookAt(lookAt);
   }
@@ -433,6 +389,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     if (!drag) return;
     want.az -= (e.clientX - drag.x) * 0.009;
     want.el = Math.min(1.5, Math.max(-0.9, want.el + (e.clientY - drag.y) * 0.007));
+    onView('');
     drag = { x: e.clientX, y: e.clientY };
   };
   const onUp = () => { drag = null; };
@@ -453,6 +410,7 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     scene.fog.near = radius + 1.5;
     scene.fog.far = radius + 9;
     camera.updateProjectionMatrix();
+    if (state) draw();
   }
   const ro = new ResizeObserver(resize);
   ro.observe(host);
@@ -464,6 +422,8 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
   function placeLabels() {
     labels.forEach((l) => {
       const m = meshOf(l.id);
+      l.el.hidden = !m.visible || m.position.y < -.3;
+      if (l.el.hidden) return;
       const side = (m.position.x < lookAt.x ? 1 : -1) * (l.plain ? -1 : 1);
       tmp.copy(m.position);
       tmp.x += side * (props[l.id] ? 0.16 : (isHwatu(l.id) ? HWATU_W : CARD_W) / 2 + 0.03);
@@ -472,7 +432,8 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
       const y = (-tmp.y * 0.5 + 0.5) * height;
       const text = side > 0 ? `◂ ${l.text}` : `${l.text} ▸`;
       if (l.el.textContent !== text) l.el.textContent = text;
-      l.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${side > 0 ? '0' : '-100%'}, -50%)`;
+      const left = Math.max(7, Math.min(width-l.el.offsetWidth-7, x - (side>0?0:l.el.offsetWidth)));
+      l.el.style.transform = `translate(${left.toFixed(1)}px, ${Math.max(18, Math.min(height-18,y)).toFixed(1)}px) translateY(-50%)`;
     });
   }
 
@@ -486,14 +447,18 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
   function frame(t) {
     const dt = Math.min(64, t - last);
     last = t;
-    step(dt);
-    placeCamera(dt);
-    draw();
+    if (playing || Math.abs(want.az-now.az)+Math.abs(want.el-now.el)>.0001) {
+      const moving = playing && wait <= 0;
+      step(dt);
+      placeCamera(dt);
+      if (moving || Math.abs(want.az-now.az)+Math.abs(want.el-now.el)>.00001) draw();
+    }
     raf = requestAnimationFrame(frame);
   }
 
   reset();
   placeCamera(1000);
+  draw();
   raf = requestAnimationFrame(frame);
 
   return {
@@ -509,17 +474,26 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
     get canvas() {
       return el;
     },
+    seek,
     setView,
+    setZoom(value) {
+      zoom=Math.max(.75, Math.min(2.5,value));
+      placeCamera(1000);
+      draw();
+    },
     setSlow(on) {
       slowMul = on ? 1.8 : 1;
     },
     toggle() {
+      if (index === events.length) reset();
       playing = !playing;
+      report();
       return playing;
     },
     restart() {
-      reset();
       playing = true;
+      reset();
+      draw();
     },
     destroy() {
       cancelAnimationFrame(raf);
@@ -529,7 +503,9 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onUp);
       disposables.forEach((d) => d.dispose());
+      sun.shadow.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
       labels.forEach((l) => l.el.remove());
       el.remove();
     },

@@ -214,6 +214,7 @@
       ${themes.map(([title, match, salt]) => collection(title, daily(TRICKS.filter(match), 10, salt), '', true)).join('')}`;
 
     const stage = makeStage(main.querySelector('#hero'));
+    if (!store.flat) stage.performance(t,true,()=>{});
     const say = main.querySelector('#hero-say');
     const pause = main.querySelector('#pause-daily');
     const player = new Player(stage, (f, i, n, playing) => {
@@ -397,7 +398,17 @@
         <button class="fav-btn" id="fav" aria-pressed="${store.fav.includes(t.id)}" aria-label="저장">${pipSvg('H')}</button>
       </div>
       <div class="pin">
+        <div class="theatre-bar">
+          <div role="group" class="dimension" aria-label="무대 선택">
+            <button data-mode="live" aria-pressed="false">3D</button>
+            <button data-mode="flat" aria-pressed="false">2D</button>
+          </div>
+          <span id="live-status" role="status"></span>
+          <button class="orbit-link" data-go="p3d-${t.proto3d}"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m12 2 7 4v8l-7 4-7-4V6zM5 6l7 4 7-4m-7 4v8M3 12c-6 8 9 11 17 6m-4-1 4 1-1 4"/></svg>3D 해설</button>
+        </div>
         <div id="st" class="stage"></div>
+        <button id="read-note" class="ghost" hidden>메모 크게 보기</button>
+        <dialog id="note-dialog" aria-label="이 장면의 메모"><div></div><form method="dialog"><button class="btn gold-btn wide">닫기</button></form></dialog>
         <div class="cap"><p id="say" class="say" aria-live="polite"></p>
           <input id="seek" type="range" min="1" value="1" aria-label="장면 이동">
           <div class="cap-ctl">
@@ -416,13 +427,29 @@
       <div id="pane" class="pane"></div>`;
 
     const stage = makeStage(main.querySelector('#st'));
+    const mode = (state) => {
+      const live = state === 'on' || state === 'pending';
+      main.querySelector('[data-mode="live"]').setAttribute('aria-pressed',live);
+      main.querySelector('[data-mode="flat"]').setAttribute('aria-pressed',!live);
+      main.querySelector('#live-status').textContent = state==='fallback' ? '3D 미지원' : state==='pending' ? '준비 중' : '';
+    };
+    stage.performance(t, !store.flat, mode);
+    main.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+      if (b.getAttribute('aria-pressed')==='true') return;
+      store.flat = b.dataset.mode === 'flat';
+      save();
+      stage.performance(t, !store.flat, mode);
+    });
     if (t.id === 'twenty-one') stage.el.classList.add('table21');
     const sayEl = main.querySelector('#say');
     const countEl = main.querySelector('#count');
     const toggleEl = main.querySelector('#toggle');
     const pane = main.querySelector('#pane');
     const seek = main.querySelector('#seek');
+    const readNote = main.querySelector('#read-note');
+    const dialog = main.querySelector('#note-dialog');
     const player = new Player(stage, (f, i, n, playing) => {
+      readNote.hidden = tab!=='learn' || !f.cards.some(c=>c.p==='note' && String(c.txt||'').length>6);
       sayEl.textContent = f.say;
       countEl.textContent = n > 1 ? `장면 ${i + 1}/${n}` : '';
       setPlayback(toggleEl, playing);
@@ -432,6 +459,12 @@
       seek.style.setProperty('--played', (100 * i / Math.max(n - 1, 1)) + '%');
     });
     cleanup = () => { player.stop(); stage.destroy(); };
+    readNote.onclick = () => {
+      player.pause();
+      const notes = stage.frame.cards.filter(c=>c.p==='note' && c.txt);
+      dialog.querySelector('div').innerHTML = notes.map(c=>'<p>'+esc(c.txt)+'</p>').join('');
+      dialog.showModal();
+    };
     const speedEl = main.querySelector('#speed');
     player.setSlow(!!store.slow);
     speedEl.setAttribute('aria-pressed', !!store.slow);
@@ -453,7 +486,6 @@
         ${t.origin ? `<div><dt>유래</dt><dd>${esc(t.origin)}</dd></div>` : ''}
       </dl>
       ${t.lab ? `<button class="btn wide" data-go="${t.lab}">앱과 직접 해 보기</button>` : ''}
-      ${t.proto3d ? `<button class="btn wide" data-go="p3d-${t.proto3d}">3D로 보기</button>` : ''}
       <button class="btn gold-btn wide" data-tab="learn">${step ? `${step + 1}단계부터 이어 배우기` : '비법 보기'}</button>
       ${collection('비슷한 마술', similar, '', true)}`;
 
@@ -477,7 +509,6 @@
       <div class="legend">${['coin', 'mind', 'object'].includes(deckOf(t))
         ? `<span class="mini lead pm pm-note" aria-hidden="true"><span class="note-in" style="outline:2px dashed var(--brass);outline-offset:2px">?</span></span><span>금색 점선으로 표시한 것은 관객에게 보이지 않거나 관객이 모르는 것입니다. 마술사만 압니다.</span>`
         : `${miniCard('AS', 'xr')}<span>금색 점선 카드는 관객에게 뒷면으로 보입니다. 앞면은 마술사만 압니다.</span>`}</div>
-      ${t.proto3d ? `<button class="btn wide" data-go="p3d-${t.proto3d}">3D로 보기</button>` : ''}
       <section class="why"><h3>왜 되는 걸까요</h3><p>${esc(t.principle)}</p></section>
       <section class="why"><h3>자주 하는 실수</h3><ul>${t.mistakes.map((m) => `<li>${esc(m)}</li>`).join('')}</ul></section>
       <section class="why"><h3>이렇게 말해 보세요</h3><p class="patter">${esc(t.patter)}</p></section>`;
@@ -752,12 +783,15 @@
       return viewHome();
     }
     main.innerHTML = `
-      <div class="detail-head"><button class="back" data-back aria-label="뒤로">‹</button><div class="detail-title"><h1>${esc(t.title)}</h1><span>3D · ${esc(t.en)}</span></div></div>
-      <div class="gl-wrap">
+      <div class="detail-head"><button class="back" data-back aria-label="뒤로">‹</button><div class="detail-title"><h1>${esc(t.title)}</h1><span>3D 해설 · ${esc(t.en)}</span></div></div>
+      <div class="study-stage"><div class="gl-wrap">
         <div id="gl" class="gl"></div>
         <p id="gl-msg" class="gl-msg">3D 화면을 준비하고 있습니다</p>
       </div>
+      <div class="zoom-controls"><button data-zoom="-1" aria-label="축소">−</button><button data-zoom="0" aria-label="기본 배율">100%</button><button data-zoom="1" aria-label="확대">+</button></div>
+      </div><div class="study-controls">
       <p id="say" class="say lab-say" aria-live="polite"></p>
+      <input id="seek" type="range" min="0" value="0" aria-label="3D 동작 이동" disabled>
       <div class="cap-ctl">
         <span class="count"></span>
         <button class="ghost" id="speed" aria-pressed="${!!store.slow}">${icon('slow')}느리게</button>
@@ -765,15 +799,36 @@
         <button class="ghost" id="again" aria-label="다시 보기">${icon('replay')}다시</button>
       </div>
       <div id="views" class="decks" role="group" aria-label="보는 각도"></div>
-      <p class="hint">화면을 손가락으로 끌면 원하는 각도로 돌려 볼 수 있습니다. 손 모양은 넣지 않았습니다.</p>`;
+      <p class="hint">무대를 드래그해 시점을 돌리세요. 재생 막대를 옮기면 원하는 동작에서 멈춥니다.</p>
+      <button class="btn wide" data-go="learn-${t.id}">단계별 비법 배우기</button></div>`;
     const say = main.querySelector('#say');
     const msg = main.querySelector('#gl-msg');
     const toggle = main.querySelector('#toggle');
     const viewsEl = main.querySelector('#views');
+    const controller = new AbortController();
+    const seek = main.querySelector('#seek');
+    let zoom = 1;
+    const onPosition = (i,n,playing) => {
+      if (!alive) return;
+      seek.max=n;
+      seek.value=i;
+      seek.style.setProperty('--played', (100*i/n)+'%');
+      main.querySelector('.count').textContent='동작 '+i+'/'+n;
+      setPlayback(toggle, playing);
+    };
+    seek.oninput = () => scene?.seek(Number(seek.value));
+    main.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=()=>{
+      if (!scene) return;
+      const sign=Number(b.dataset.zoom);
+      zoom=sign ? Math.max(.75,Math.min(2.5,zoom+sign*.25)) : 1;
+      scene.setZoom(zoom);
+      main.querySelector('[data-zoom="0"]').textContent=Math.round(zoom*100)+'%';
+    });
     let alive = true;
     let scene = null;
     cleanup = () => {
       alive = false;
+      controller.abort();
       if (scene) scene.destroy();
     };
     const markView = (name) => viewsEl.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === name));
@@ -782,16 +837,20 @@
       .then((mod) => {
         if (!alive) return null;
         viewsEl.innerHTML = mod.viewsOf(key).map(([name, label]) => `<button data-view="${name}" aria-pressed="false">${label}</button>`).join('');
-        return mod.mount(main.querySelector('#gl'), key, { onSay: (text) => { say.textContent = text; }, onView: markView, slow: !!store.slow });
+        return mod.mount(main.querySelector('#gl'), key, { signal:controller.signal, onPosition, onSay: (text) => { say.textContent = text; }, onView: markView, slow: !!store.slow });
       })
       .then((s) => {
         if (!alive) return s?.destroy();
         scene = s;
+        seek.disabled=false;
         main.querySelector('#gl').scene = s;
         msg.hidden = true;
       })
       .catch(() => {
-        if (alive) msg.textContent = '이 기기에서는 3D 화면을 열 수 없습니다. 이전 화면의 평면 애니메이션으로 보세요.';
+        if (alive) {
+          msg.textContent='3D를 열 수 없습니다. 아래에서 단계별 비법을 확인하세요.';
+          main.querySelectorAll('.zoom-controls,.study-controls > :not([data-go])').forEach(el=>el.hidden=true);
+        }
       });
 
     main.querySelector('#speed').addEventListener('click', (e) => {
@@ -881,7 +940,7 @@
     else if (r === 'me') viewMe();
     else if (selected) viewTrick(selected, trick[1] === 'learn' ? 'learn' : 'show');
     else { route = 'home'; viewHome(); }
-    main.className = selected ? 'detail' : route;
+    main.className = selected ? 'detail' : r.startsWith('p3d-') ? 'study' : route;
     document.title = selected ? selected.title + ' · 마술 모음' : '마술 모음';
     const tab = ['me','picks'].includes(route) ? route : route.startsWith('lab') ? 'lab' : 'home';
     nav.querySelectorAll('[data-go]').forEach((b) => {

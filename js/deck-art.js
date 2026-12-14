@@ -104,9 +104,9 @@
     if (n === 8) place(100,181);
     if (n === 10) { place(100,86); place(100,194); }
   }
-  function face(id) {
+  function face(id, style = '') {
     const base = id.split('~')[0];
-    return paint(base, (g) => {
+    return paint(base + style, (g) => {
       const card = globalThis.CardUI.parse(base);
       g.fillStyle = gradient(g, ['#fffcf0','#f7edda','#fff9ea']);
       g.fillRect(0, 0, 200, 280);
@@ -119,6 +119,13 @@
       g.fillStyle = ink;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
+      if (style) {
+        const strip=style==='strip';
+        g.font = 'bold '+(strip? '68':'109')+'px Georgia, serif';
+        g.fillText(rank,strip?68:100,strip?53:89,strip?81:160);
+        pip(g,suit,strip?142:100,strip?52:194,strip?55:96);
+        return;
+      }
       g.font = 'bold 48px Georgia, serif';
       for (let i = 0; i < 2; i++) {
         g.fillText(rank, 28, 36, 40);

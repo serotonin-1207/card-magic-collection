@@ -65,6 +65,25 @@ with sync_playwright() as playwright:
     page.locator("#seek").fill("4")
     assert page.inner_text("#count") == "장면 4/7"
     assert not errors, errors
+    # 공연을 전환해도 선택한 장면이 유지된다. 해설에서 마지막 동작과 시작 지점을 오간다.
+    page.wait_for_selector('#st.in-3d canvas')
+    page.click('[data-mode="flat"]')
+    assert page.locator('#st canvas').count() == 0
+    page.click('[data-mode="live"]')
+    page.wait_for_selector('#st.in-3d canvas')
+    assert page.inner_text("#count") == "장면 4/7"
+    page.click('.orbit-link')
+    page.wait_for_function("!!document.querySelector('#gl')?.scene")
+    end = page.get_attribute('#seek','max')
+    page.locator('#seek').fill(end)
+    assert page.evaluate("document.querySelector('#gl').scene.position.index") == int(end)
+    page.click('[data-zoom="1"]')
+    assert page.inner_text('[data-zoom="0"]') == "125%"
+    page.click('[data-view="top"]')
+    page.locator('#seek').fill('0')
+    assert page.evaluate("document.querySelector('#gl').scene.position.index") == 0
+    page.click('#again')
+    assert not errors, errors
     # 기존 저장 형식의 최근 기록과 최고 단계를 새 이어 배우기에서 재사용한다.
     context.set_offline(False)
     page.evaluate("""() => {

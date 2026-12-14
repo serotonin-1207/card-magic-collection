@@ -1,7 +1,8 @@
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 // 3D 소품: 동전, 주사위, 컵, 공, 고무줄, 메모지, 손, 연필, 클립, 지폐.
 // 각 소품은 Group 하나이고, 원점은 소품의 가운데다. 장면은 위치(x, y, z)와 회전(rx, ry, rz)만 정한다.
 import {
-  BoxGeometry,
+  BoxGeometry, CatmullRomCurve3, TubeGeometry, Vector3, PlaneGeometry,
   CapsuleGeometry,
   CircleGeometry,
   ConeGeometry,
@@ -22,32 +23,44 @@ export const PROP_H = { coin: 0.011, die: 0.085, cup: 0.16, ball: 0.055, band: 0
 function coinCanvas(side, gold) {
   const c = canvas(256, 256);
   const g = c.getContext('2d');
-  const fill = gold ? '#d8b25a' : '#d6d2c8';
-  const rim = gold ? '#8f6d22' : '#7f7a70';
-  g.fillStyle = fill;
-  g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = rim;
-  g.lineWidth = 6;
-  g.setLineDash([6, 6]);
-  g.beginPath();
-  g.arc(128, 128, 104, 0, Math.PI * 2);
-  g.stroke();
-  g.setLineDash([]);
-  g.fillStyle = rim;
-  if (side === 't') {
-    g.font = '700 84px "Gowun Batang", serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(gold ? '500' : '100', 128, 134);
+  const tones = gold ? ['#976021','#ffe8a5','#d79b40','#fff0ad','#b27427'] : ['#777980','#fefefa','#afb4be','#fffdf0','#9499a3'];
+  const metal = g.createLinearGradient(24, 20, 240, 230);
+  tones.forEach((col,i)=>metal.addColorStop(i/4,col));
+  g.fillStyle = metal;
+  g.fillRect(0,0,256,256);
+  g.translate(128,128);
+  g.rotate(side==='t' ? Math.PI/2 : -Math.PI/2);
+  g.strokeStyle = g.fillStyle = gold ? '#825018' : '#515563';
+  for (const r of [100,118,125]) {
+    g.beginPath();
+    g.arc(0,0,r,0,Math.PI*2);
+    g.lineWidth = r===118 ? 5 : 2;
+    g.stroke();
+  }
+  for (let i=0;i<72;i++) {
+    g.fillRect(-1.6,104,3.2,8);
+    g.rotate(Math.PI/36);
+  }
+  g.shadowColor='#fff5d8';
+  g.shadowOffsetY=3;
+  if (side==='t') {
+    g.font='bold 97px Georgia,serif';
+    g.textAlign='center';
+    g.fillText(gold?'500':'100',0,31);
   } else {
-    g.beginPath();
-    g.arc(128, 96, 32, 0, Math.PI * 2);
-    g.fill();
-    g.beginPath();
-    g.moveTo(66, 196);
-    g.quadraticCurveTo(128, 112, 190, 196);
-    g.closePath();
-    g.fill();
+    // 돋을새김 초상과 월계수
+    g.fill(new Path2D('M-46 56 Q-12 36 -22 15 C-67 -25 -33 -80 9 -63 Q42 -53 34 -21 L46 -4 L35 0 Q34 24 15 22 Q6 32 42 56 Z'));
+    for (const sign of [-1,1]) {
+      g.save();
+      g.scale(sign,1);
+      for (let i=0;i<9;i++) {
+        g.beginPath();
+        g.ellipse(76,-10,5,13,.45,0,Math.PI*2);
+        g.fill();
+        g.rotate(.23);
+      }
+      g.restore();
+    }
   }
   return c;
 }
@@ -68,7 +81,8 @@ function dieCanvas(v) {
 }
 
 function noteCanvas(txt, w, h) {
-  const c = canvas(Math.round(512 * w / h), 512);
+  // 긴 수식 한 줄 때문에 거대한 GPU 텍스처를 만들지 않는다.
+  const c = canvas(Math.min(2048,Math.round(384 * w / h)), 384);
   const g = c.getContext('2d');
   g.fillStyle = '#fbf5e4';
   g.fillRect(0, 0, c.width, c.height);
@@ -76,11 +90,18 @@ function noteCanvas(txt, w, h) {
   g.lineWidth = 8;
   g.strokeRect(4, 4, c.width - 8, c.height - 8);
   const lines = String(txt).split('\n');
-  g.fillStyle = '#2b2320';
+  g.strokeStyle='#bb904e';
+  g.lineWidth=3;
+  g.strokeRect(13,13,c.width-26,c.height-26);
+  for (const x of [14,c.width-14]) for (const y of [14,c.height-14]) {
+    g.fillStyle='#956b30';
+    g.beginPath(); g.arc(x,y,8,0,Math.PI*2); g.fill();
+  }
+  g.fillStyle = '#182c29';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   // 가장 긴 줄이 종이 너비의 85%를 넘지 않게 글자 크기를 정한다
-  let size = Math.min(300, 420 / lines.length);
+  let size = Math.min(239, 280 / lines.length);
   g.font = `700 ${size}px "Gowun Batang", serif`;
   const widest = Math.max(...lines.map((l) => g.measureText(l).width));
   if (widest > c.width * 0.85) size *= (c.width * 0.85) / widest;
@@ -101,6 +122,12 @@ function billCanvas(txt = '1000', color = '#9fc3d8') {
   g.beginPath();
   g.arc(370, 120, 64, 0, Math.PI * 2);
   g.fill();
+  g.strokeStyle='#28495388';
+  g.lineWidth=1.4;
+  for (let i=0; i<36; i++) {
+    g.beginPath(); g.ellipse(370,120,76,38,i*Math.PI/36,0,2*Math.PI); g.stroke();
+  }
+  g.strokeRect(17,17,478,206);
   g.fillStyle = '#2b2f3a';
   g.font = '700 72px "Gowun Batang", serif';
   g.fillText(txt, 60, 146);
@@ -108,41 +135,66 @@ function billCanvas(txt = '1000', color = '#9fc3d8') {
 }
 
 // 손: 손바닥이 위(+y)를 보고 손가락이 앞(-z)으로 뻗은 오른손. 왼손은 좌우를 뒤집는다.
-function handGroup(skin, skinDark, side) {
+function handGroup(skin, skinDark, side, mat) {
   const g = new Group();
   const inner = new Group();
   if (side === 'L') inner.scale.x = -1;
   g.add(inner);
-  const palm = new Mesh(new BoxGeometry(0.3, 0.07, 0.3), skin);
-  palm.position.z = 0.02;
+  const palm = new Mesh(new RoundedBoxGeometry(.284,.078,.30,4,.038), skin);
+  palm.position.z=.016;
   inner.add(palm);
-  const wrist = new Mesh(new CapsuleGeometry(0.075, 0.12, 6, 12), skin);
-  wrist.rotation.x = Math.PI / 2;
-  wrist.position.z = 0.24;
+  const wrist = new Mesh(new CapsuleGeometry(.07,.096,5,12),skin);
+  wrist.rotation.x=Math.PI/2;
+  wrist.position.z=.202;
+  wrist.scale.z=.7;
   inner.add(wrist);
-  const open = new Group();
-  [[-0.105, 0.15], [-0.035, 0.18], [0.035, 0.17], [0.1, 0.13]].forEach(([x, len]) => {
-    const f = new Mesh(new CapsuleGeometry(0.028, len, 6, 10), skin);
-    f.rotation.x = Math.PI / 2;
-    f.position.set(x, 0, -0.13 - len / 2);
-    open.add(f);
-  });
-  const thumbO = new Mesh(new CapsuleGeometry(0.032, 0.12, 6, 10), skinDark);
-  thumbO.rotation.set(Math.PI / 2, 0, -0.9);
-  thumbO.position.set(-0.2, 0, -0.02);
-  open.add(thumbO);
-  const closed = new Group();
-  const knuckles = new Mesh(new CapsuleGeometry(0.06, 0.2, 6, 12), skin);
-  knuckles.rotation.z = Math.PI / 2;
-  knuckles.position.set(0, 0.04, -0.15);
-  closed.add(knuckles);
-  const thumbC = new Mesh(new CapsuleGeometry(0.032, 0.1, 6, 10), skinDark);
-  thumbC.rotation.set(Math.PI / 2, 0, 0.5);
-  thumbC.position.set(-0.12, 0.08, -0.09);
-  closed.add(thumbC);
-  inner.add(open, closed);
-  g.userData.open = open;
-  g.userData.closed = closed;
+  const cuff = new Mesh(new RoundedBoxGeometry(.184,.115,.069,3,.024),mat({color:'#fff4d9'}));
+  cuff.position.set(0,-.005,.225);
+  const jacket = new Mesh(new RoundedBoxGeometry(.21,.13,.097,3,.026),mat({color:'#1e2934'}));
+  jacket.position.set(0,-.008,.295);
+  const button = new Mesh(new SphereGeometry(.013,12,8),mat({color:'#ffcc6b',metalness:.4,roughness:.26}));
+  button.position.set(.061,.055,.283);
+  inner.add(cuff,jacket,button);
+  const thenar = new Mesh(new SphereGeometry(.074,16,12),skinDark);
+  thenar.scale.set(1,.65,1.37);
+  thenar.position.set(-.084,.002,.045);
+  inner.add(thenar);
+  const fingers=[];
+  // 마디마다 회전축을 앞 마디 끝에 연결한다.
+  for (const [i,len] of [.188,.21,.195,.154].entries()) {
+    let parent = inner;
+    const chain=[];
+    for (const [j,portion] of [.46,.31,.23].entries()) {
+      const joint=new Group();
+      if (!j) joint.position.set((i-1.5)*.068,.003,i===3?-.095:-.114);
+      else joint.position.z=-len*(j===1?.46:.31);
+      parent.add(joint);
+      const segment=new Mesh(new CapsuleGeometry(.033-j*.002-(i===3?.003:0),len*portion,4,10), skin);
+      segment.rotation.x=Math.PI/2;
+      segment.position.z=-len*portion/2;
+      joint.add(segment);
+      chain.push(joint);
+      parent=joint;
+    }
+    fingers.push(chain);
+  }
+  const thumb = new Group();
+  thumb.position.set(-.108,.008,.085);
+  inner.add(thumb);
+  const digit=new Mesh(new CapsuleGeometry(.036,.135,6,12),skin);
+  digit.rotation.x=Math.PI/2;
+  digit.position.z=-.067;
+  thumb.add(digit);
+  g.userData.curl=(v)=>{
+    fingers.forEach((chain,i)=>chain.forEach((j,k)=>{
+      j.rotation.x=[1.18,1.78,1.17][k]*v;
+      if (!k) j.rotation.y=(1.5-i)*.085*(1-v);
+    }));
+    thumb.position.y=.008+.129*v;
+    thumb.rotation.set(.19+.1*v,.83-1.76*v,0);
+    g.userData.grip=v;
+  };
+  g.userData.curl(0);
   return g;
 }
 
@@ -153,17 +205,31 @@ export function buildProp(spec, keep, texture) {
   const add = (m) => { m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
   switch (spec.kind) {
     case 'coin': {
-      const rim = mat({ color: spec.gold ? '#b8913a' : '#a9a49a', metalness: 0.6, roughness: 0.35 });
-      add(new Mesh(keep(new CylinderGeometry(0.13, 0.13, 0.022, 40)), [rim, mat({ map: texture(coinCanvas('h', spec.gold)), metalness: 0.4, roughness: 0.4 }), mat({ map: texture(coinCanvas('t', spec.gold)), metalness: 0.4, roughness: 0.4 })]));
+      const rim = mat({ color: spec.gold ? '#f1bb58' : '#d6d3cc', metalness: .48, roughness: .24 });
+      for (const y of [-.01,.01]) {
+        const bead=add(new Mesh(keep(new TorusGeometry(.124,.005,6,48)),rim));
+        bead.rotation.x=Math.PI/2; bead.position.y=y;
+      }
+      add(new Mesh(keep(new CylinderGeometry(0.13, 0.13, 0.022, 40)), [rim, mat({ map: texture(coinCanvas('h', spec.gold)), metalness: .22, roughness: .37 }), mat({ map: texture(coinCanvas('t', spec.gold)), metalness: .22, roughness: .37 })]));
       break;
     }
     case 'die': {
-      const faces = [3, 4, 1, 6, 2, 5].map((v) => mat({ map: texture(dieCanvas(v)), roughness: 0.4 }));
-      add(new Mesh(keep(new BoxGeometry(0.17, 0.17, 0.17)), faces));
+      const faces = [3, 4, 1, 6, 2, 5].map((v) => mat({ map: texture(dieCanvas(v)), roughness: 0.27 }));
+      add(new Mesh(keep(new RoundedBoxGeometry(.17,.17,.17,3,.022)), faces));
       break;
     }
     case 'cup': {
-      const red = mat({ color: spec.color || '#b8322a', side: DoubleSide, roughness: 0.45 });
+      const brass=mat({color:'#f4b657',metalness:.46,roughness:.27});
+      for(const [y,r] of [[.156,.12],[-.155,.17],[-.073,.156],[.105,.13]]) {
+        const lip=add(new Mesh(keep(new TorusGeometry(r,.006,8,48)),brass));
+        lip.rotation.x=Math.PI/2; lip.position.y=y;
+      }
+      // 원통을 따라 번지는 길쭉한 반사광과 안쪽의 짙은 음영
+      const lacquer=canvas(256,16), ctx=lacquer.getContext('2d');
+      const highlight=ctx.createLinearGradient(0,0,256,0);
+      for (const [t,c] of [[0,'#a9686c'],[.13,'#ffeee1'],[.21,'#bda3a1'],[.49,'#594946'],[.68,'#71535d'],[.87,'#ffe8ce'],[.92,'#fff8ea'],[1,'#a9686c']]) highlight.addColorStop(t,c);
+      ctx.fillStyle=highlight; ctx.fillRect(0,0,256,16);
+      const red = mat({ color: spec.color || '#c92e3a', map:texture(lacquer), side: DoubleSide, roughness: .26, metalness:.12 });
       add(new Mesh(keep(new CylinderGeometry(0.12, 0.17, 0.32, 32, 1, true)), red));
       const top = add(new Mesh(keep(new CircleGeometry(0.12, 32)), mat({ color: '#8e221b', side: DoubleSide })));
       top.rotation.x = -Math.PI / 2;
@@ -186,7 +252,7 @@ export function buildProp(spec, keep, texture) {
       break;
     }
     case 'hand': {
-      const hand = handGroup(mat({ color: '#e5b48a', roughness: 0.75 }), mat({ color: '#d9a77c', roughness: 0.75 }), spec.side);
+      const hand = handGroup(mat({ color: '#dba988', roughness: 0.75 }), mat({ color: '#d7a584', roughness: 0.75 }), spec.side, mat);
       hand.traverse((m) => { if (m.isMesh) { m.castShadow = true; keep(m.geometry); } });
       g.add(hand);
       g.userData = hand.userData;
@@ -198,20 +264,28 @@ export function buildProp(spec, keep, texture) {
       const tip = add(new Mesh(keep(new ConeGeometry(0.018, 0.07, 6)), mat({ color: '#e9cfa3' })));
       tip.rotation.z = Math.PI / 2;
       tip.position.x = -0.285;
+      for (const [x,r,h,color] of [[-.315,.006,.021,'#222124'],[.242,.02,.036,'#ced2d5']]) {
+        const cap=add(new Mesh(keep(new CylinderGeometry(r,r,h,12)),mat({color})));
+        cap.rotation.z=Math.PI/2; cap.position.x=x;
+      }
       const eraser = add(new Mesh(keep(new CylinderGeometry(0.019, 0.019, 0.05, 12)), mat({ color: '#e58a9a' })));
       eraser.rotation.z = Math.PI / 2;
       eraser.position.x = 0.275;
       break;
     }
     case 'clip': {
-      const c = add(new Mesh(keep(new TorusGeometry(0.035, 0.005, 8, 28)), mat({ color: '#c9ccd2', metalness: 0.8, roughness: 0.3 })));
-      c.scale.set(1, 2.3, 1);
-      c.rotation.x = -Math.PI / 2;
+      const curve = new CatmullRomCurve3([[-33,70],[-33,-45],[-27,-70],[0,-80],[27,-70],[33,-45],[33,52],[13,75],[-10,54],[-10,-40]].map(([x,z])=>new Vector3(x*.001,0,z*.001)));
+      add(new Mesh(keep(new TubeGeometry(curve,48,.006,8,false)),mat({color:'#ecedea',metalness:.38,roughness:.27})));
       break;
     }
     case 'glass': {
       // 투명한 유리컵 (위가 열림). water면 물을 채운다.
       const glass = mat({ color: '#dcebf5', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, side: DoubleSide, depthWrite: false });
+      for (const [y,r] of [[.16,.15],[-.15,.12],[.089,.14]]) {
+        if (y===.089 && !spec.water) continue;
+        const edge=add(new Mesh(keep(new TorusGeometry(r,.004,6,40)),mat({ color:y===.089?'#99deff':'#ddffff',transparent:true,opacity:.8 })));
+        edge.position.y=y; edge.rotation.x=Math.PI/2; edge.castShadow=false;
+      }
       const body = add(new Mesh(keep(new CylinderGeometry(0.15, 0.12, 0.32, 32, 1, true)), glass));
       body.castShadow = false;
       const base = add(new Mesh(keep(new CylinderGeometry(0.12, 0.12, 0.012, 32)), glass));
@@ -226,7 +300,11 @@ export function buildProp(spec, keep, texture) {
     case 'rope': {
       // 길이 len인 끈. x축을 따라 눕는다.
       const len = spec.len || 0.8;
-      const r = add(new Mesh(keep(new CylinderGeometry(0.014, 0.014, len, 10)), mat({ color: '#d9c49a', roughness: 0.9 })));
+      const cord=canvas(64,512), ctx=cord.getContext('2d');
+      ctx.fillStyle='#eed7a3'; ctx.fillRect(0,0,64,512);
+      ctx.strokeStyle='#966d40'; ctx.lineWidth=5;
+      for (let i=-64;i<=512;i+=24) { ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(64,i+48); ctx.stroke(); }
+      const r = add(new Mesh(keep(new CylinderGeometry(.014,.014,len,16)),mat({map:texture(cord),roughness:.87})));
       r.rotation.z = Math.PI / 2;
       // 장면에서 len을 바꾸면 길이 방향으로 늘이고 줄인다
       g.userData.rope = r;
@@ -245,7 +323,16 @@ export function buildProp(spec, keep, texture) {
       g.lineWidth = 8;
       [85, 171].forEach((p) => { g.beginPath(); g.moveTo(p, 0); g.lineTo(p, 256); g.moveTo(0, p); g.lineTo(256, p); g.stroke(); });
       const m = mat({ map: texture(c), roughness: 0.95, side: DoubleSide });
-      add(new Mesh(keep(new BoxGeometry(w, 0.006, w)), m));
+      g.strokeStyle='#fae5b2'; g.lineWidth=3;
+      g.strokeRect(9,9,238,238); g.strokeRect(15,15,226,226);
+      const sheet=keep(new PlaneGeometry(w,w,30,30).rotateX(-Math.PI/2));
+      const points=sheet.attributes.position;
+      for(let i=0;i<points.count;i++) {
+        const a=points.getX(i)/w, b=points.getZ(i)/w;
+        points.setY(i,.008*(1+Math.sin(26*a+3*Math.sin(6*b))*.7+.3*Math.cos(25*b+3*a)));
+      }
+      sheet.computeVertexNormals();
+      add(new Mesh(sheet,m));
       break;
     }
     case 'bill': {
