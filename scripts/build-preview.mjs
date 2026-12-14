@@ -14,6 +14,7 @@ const scripts = ['js/logic.js', 'js/tricks.js', 'js/tricks-more.js', 'js/tricks-
 
 writeFileSync(out, `<title>마술 모음</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
 <style>
 ${read('css/style.css')}

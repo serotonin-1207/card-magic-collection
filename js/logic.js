@@ -1188,7 +1188,41 @@
   // 큰 공 위에 작은 공을 얹어 떨어뜨릴 때(탄성 충돌) 작은 공이 튀어 오르는 높이 배수
   const stackBounce = (M, m) => ((3 * M - m) / (M + m)) ** 2;
 
+  // ── 조사 바로잡기 ──
+  // 마술 문장은 "${deckName}를"처럼 틀에서 만들어져 "덱를", "7를", "광를"이 생길 수 있다.
+  // 앞 글자의 받침(숫자는 읽는 소리)에 맞춰 을/를, 은/는, 이/가, 과/와를 고친다.
+  // 한글 뒤에서는 틀릴 일이 확실한 경우만 고친다: 받침 뒤 "를·와", 받침 없는 뒤 "과"(효과·사과 같은 낱말 제외).
+  const josaTail = (ch) => {
+    const c = ch.charCodeAt(0) - 0xac00;
+    if (c >= 0 && c < 11172) return c % 28 ? 1 : 0;
+    if (ch >= '0' && ch <= '9') return '013678'.includes(ch) ? 1 : 0;
+    return -1;
+  };
+  const JOSA = { 을: ['를', '을'], 를: ['를', '을'], 은: ['는', '은'], 는: ['는', '은'], 이: ['가', '이'], 가: ['가', '이'], 과: ['와', '과'], 와: ['와', '과'] };
+  const GWA_WORD = '효사초교부다';
+  function fixJosa(str) {
+    return str.replace(/([가-힣0-9])(을|를|은|는|이|가|과|와)(?=[\s,.!?"'”’·:;)\]]|$)/g, (m, ch, j, at) => {
+      const b = josaTail(ch);
+      if (b < 0) return m;
+      const want = JOSA[j][b];
+      if (want === j) return m;
+      if (ch >= '0' && ch <= '9') {
+        // 12,000 같은 수나 소수는 그대로 둔다
+        return /[,.]\d*$/.test(str.slice(Math.max(0, at - 6), at + 1)) ? m : ch + want;
+      }
+      if ((j === '를' || j === '와') && b === 1) return ch + want;
+      if (j === '과' && b === 0 && !GWA_WORD.includes(ch)) return ch + want;
+      return m;
+    });
+  }
+  function fixJosaDeep(obj) {
+    if (Array.isArray(obj)) obj.forEach((v, i) => { if (typeof v === 'string') obj[i] = fixJosa(v); else fixJosaDeep(v); });
+    else if (obj && typeof obj === 'object') Object.keys(obj).forEach((k) => { const v = obj[k]; if (typeof v === 'string') obj[k] = fixJosa(v); else fixJosaDeep(v); });
+    return obj;
+  }
+
   const api = {
+    fixJosa, fixJosaDeep,
     stackBounce, pianoPiles, buffonP,
     gergonneRound, gergonnePlan, josephusOrder, josephus, lockers,
     fingerMult, DURER,

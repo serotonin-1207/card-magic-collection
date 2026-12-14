@@ -2,7 +2,7 @@
   "appId": "com.serotonin1207.cardmagic",
   "appName": "마술 모음",
   "webDir": "www",
-  "backgroundColor": "#17121c",
+  "backgroundColor": "#0b0a12",
   "plugins": {
     "SystemBars": {
       "insetsHandling": "native",

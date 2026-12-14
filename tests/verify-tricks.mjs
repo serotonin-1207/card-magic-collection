@@ -1762,6 +1762,23 @@ check('피아노 마술·뷔퐁의 바늘·공 쌓아 떨어뜨리기: 모든 �
   assert.equal(new Set(ens).size, ens.length, 'en 중복');
 });
 
+check('조사: 틀에서 만든 문장의 을/를·과/와가 앞 글자에 맞는다', () => {
+  assert.equal(L.fixJosa('덱를 섞고 빨강와 검정를 나눕니다.'), '덱을 섞고 빨강과 검정을 나눕니다.');
+  assert.equal(L.fixJosa('스페이드 7를, 42을, 효과"입니다'), '스페이드 7을, 42를, 효과"입니다');
+  L.fixJosaDeep(TRICKS);
+  const tail = (ch) => (ch.charCodeAt(0) - 0xac00) % 28;
+  const bad = [];
+  const scan = (v, id) => {
+    if (typeof v === 'string') {
+      for (const m of v.matchAll(/([가-힣])(를|와)(?=[\s,.!?"'·)]|$)/g)) if (tail(m[1])) bad.push(`${id}: ${m[0]}`);
+      for (const m of v.matchAll(/(\d)(을|를|은|는|과|와)(?=[\s,.!?"'·)]|$)/g)) if (L.fixJosa(m[0]) !== m[0]) bad.push(`${id}: ${m[0]}`);
+    } else if (Array.isArray(v)) v.forEach((x) => scan(x, id));
+    else if (v && typeof v === 'object') Object.values(v).forEach((x) => scan(x, id));
+  };
+  TRICKS.forEach((t) => scan(t, t.id));
+  assert.deepEqual(bad, []);
+});
+
 const P3D = await import('../src/proto3d.js');
 const where = (s) => {
   const ids = [...Object.values(s.piles).flat(), ...Object.keys(s.free)];
