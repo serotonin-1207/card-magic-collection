@@ -66,14 +66,18 @@
     return `${SUIT_NAME[c.suit]} ${c.rank}`;
   };
 
+  const art = globalThis.DeckArt;
+  const textures = new WeakMap();
+  function texture(c) {
+    if (!textures.has(c)) textures.set(c, 'url(' + c.toDataURL(c.width > 800 ? 'image/webp' : 'image/png', .94) + ')');
+    return textures.get(c);
+  }
+
   function faceHTML(id) {
     const c = parse(id);
     if (!c) return '';
     if (c.hwatu) return `${hwatuArt(c.month, c.kind)}<span class="hw-n">${c.month}</span>`;
-    const court = 'JQK'.includes(c.rank);
-    return `<span class="corner"><b>${c.rank}</b>${pipSvg(c.suit)}</span>
-      <span class="center ${court ? 'court' : ''}">${court ? `<b>${c.rank}</b>` : pipSvg(c.suit)}</span>
-      <span class="big"><b>${c.rank}</b>${pipSvg(c.suit)}</span>`;
+    return `<span class="big"><b>${c.rank}</b>${pipSvg(c.suit)}</span>`;
   }
 
   // 체험 화면·목록에서 쓰는 움직이지 않는 작은 카드
@@ -145,6 +149,8 @@
   class Stage {
     constructor(el) {
       this.el = el;
+      el.style.backgroundImage = 'radial-gradient(ellipse,transparent 38%,#010c0a99), ' + texture(art.velvet());
+      el.style.setProperty('--back', texture(art.back('emerald')));
       this.cards = new Map();
       this.labels = [];
       this.frame = null;
@@ -179,7 +185,14 @@
     }
 
     render(frame, instant = false) {
+      const first = !this.frame;
+      const animated = !instant && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       this.frame = frame;
+      if (!this.multiDeck && frame.cards.some((item) => item.blue)) {
+        this.multiDeck = true;
+        this.el.style.setProperty('--back', texture(art.back('ruby')));
+        this.el.style.setProperty('--blue', texture(art.back('blue')));
+      }
       const W = this.el.clientWidth;
       const H = this.el.clientHeight;
       if (!W || !H) return;
@@ -229,12 +242,39 @@
         const py = (item.y / 100) * H - h / 2;
         const tf = `translate3d(${px.toFixed(1)}px,${py.toFixed(1)}px,0) rotate(${item.r || 0}deg) scale(${s})`;
         n.style.zIndex = 10 + i;
-        n.classList.toggle('up', !!(item.up || item.xr));
+        const up = !!(item.up || item.xr);
+        const flip = n.classList.contains('up') !== up;
+        if (!item.p && up && !n.hasFace && !item.hw && parse(item.id)?.rank) {
+          n.querySelector('.pc-front').style.setProperty('--face', texture(art.face(item.id)));
+          n.hasFace = true;
+        }
+        n.classList.toggle('up', up);
+        n.classList.toggle('index-card', !!item.strip);
         n.classList.toggle('xr', !!item.xr);
         n.classList.toggle('hl', !!item.hl);
         n.classList.toggle('sm', s < 0.7);
         n.classList.toggle('blue', !!item.blue);
         n.classList.toggle('hw', !!item.hw);
+        if (animated && !item.p && n.animate) {
+          // 카드가 옮겨질 때 약간 들어 올렸다가 내려놓는다. 위치와 뒤집기는 별개로 보간한다.
+          const travel = n.last && Math.hypot(px - n.last.x, py - n.last.y);
+          const duration = Math.min(mv || 580, frame.ms || Infinity);
+          if (first && frame.cards.length < 85) {
+            const delay = Math.min(i * 21, 350, (frame.ms || 2000) / 6);
+            n.animate([
+              { transform: 'translate(' + (W / 2 - w / 2) + 'px,' + (H * .66 - h / 2) + 'px) rotate(-14deg) scale(.75)', opacity: 0 },
+              { transform: tf, opacity: 1 }
+            ], { duration: Math.min(430, duration * .8), delay, fill: 'backwards', easing: 'cubic-bezier(.2,.7,.24,1)' });
+          } else if (flip || travel > cw * .55) {
+            const lift = Math.min(cw * .35, H * .08);
+            n.animate([
+              { translate: '0 0', scale: 1 },
+              { translate: '0 -' + lift + 'px', scale: 1.08, offset: .44 },
+              { translate: '0 0', scale: 1 }
+            ], { duration, easing: 'ease-in-out' });
+          }
+        }
+        n.last = {x:px, y:py};
         if (isNew || instant) {
           n.classList.add('still');
           n.style.transform = tf;

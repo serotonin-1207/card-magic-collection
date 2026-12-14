@@ -4,8 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>마술 모음</title>
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="마술 모음 · 직접 체험하고 배워보는 494가지 마술">
+  <meta property="og:description" content="마음속으로 고른 카드 한 장을 맞혀 볼게요. 공연이 끝나면 3D로 돌려 보고 비법을 한 단계씩 배워 보세요.">
+  <meta property="og:url" content="https://serotonin-1207.github.io/card-magic-collection/">
+  <meta property="og:image" content="https://serotonin-1207.github.io/card-magic-collection/store/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="마술 모음의 초록색 카드와 스페이드 에이스">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="description" content="카드, 화투, 동전, 숫자 마술을 공연과 3D로 보고 비법을 단계별로 배우는 앱">
-  <meta name="theme-color" content="#0b0a12">
+  <meta name="theme-color" content="#0d1110">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -13,18 +23,30 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="마술 모음">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
+  <link rel="preload" href="assets/gowun-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <div id="app">
+    <header class="mast">
+      <div class="mast-inner">
+        <button class="brand" data-go="home" aria-label="마술 모음 홈">
+          <svg viewBox="0 0 46 44" aria-hidden="true" fill="currentColor">
+            <g transform="rotate(-19 15 26)" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="20" height="27" rx="2.8"/><path d="M9 15h1m-1 3h1"/></g>
+            <g transform="rotate(11 25 26)"><rect x="13" y="10" width="23" height="30" rx="3" stroke="var(--ground)" stroke-width="1.6"/><path fill="var(--ground)" d="M24.5 17.5s-6.5 5-6.5 9a3.6 3.6 0 005.9 2.6L22 33h5l-1.9-3.9a3.6 3.6 0 005.9-2.6c0-4-6.5-9-6.5-9Z"/></g>
+            <path d="M32 0q.8 5 5 5-4.2.2-5 5-.6-4.8-5-5 4.4 0 5-5M41 7q.6 3.5 4 4-3.4.4-4 4-.5-3.6-4-4 3.5-.5 4-4"/>
+          </svg>마술 모음
+        </button>
+        <nav id="nav" aria-label="주요 메뉴">
+          <button data-go="home">마술 탐색</button>
+          <button data-go="picks">오늘의 추천</button>
+          <button data-go="lab">직접 체험</button>
+          <button data-go="me">내 연습</button>
+        </nav>
+        <button class="random" data-random>랜덤 마술</button>
+      </div>
+    </header>
     <main id="view"></main>
-    <nav id="nav" aria-label="주요 메뉴">
-      <button data-go="home"><svg class="pip" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5s8.5 6 8.5 11.5c0 2.6-2 4.5-4.4 4.5-1 0-2-.4-2.9-1.1.2 1.6.9 2.9 2 4.1H8.8c1.1-1.2 1.8-2.5 2-4.1-.9.7-1.9 1.1-2.9 1.1-2.4 0-4.4-1.9-4.4-4.5C3.5 8.5 12 2.5 12 2.5z"/></svg>마술</button>
-      <button data-go="lab"><svg class="pip" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19.5 12 12 21.5 4.5 12z"/></svg>체험</button>
-      <button data-go="me"><svg class="pip" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8.5-5.6-8.5-11.4C3.5 6.4 6 4 8.8 4c1.4 0 2.6.7 3.2 2 .6-1.3 1.8-2 3.2-2 2.8 0 5.3 2.4 5.3 5.6C20.5 15.4 12 21 12 21z"/></svg>내 연습</button>
-    </nav>
   </div>
   <script src="js/logic.js"></script>
   <script src="js/tricks.js"></script>
@@ -72,6 +94,7 @@
 <script src="js/tricks-kf36.js"></script>
 <script src="js/tricks-kf37.js"></script>
 <script src="js/tricks-kf38.js"></script>
+  <script src="js/deck-art.js"></script>
   <script src="js/stage.js"></script>
   <script src="js/app.js"></script>
 </body>

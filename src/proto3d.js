@@ -1,7 +1,8 @@
 // 3D 보기. three.js로 그리고, npm run build:3d 로 js/proto3d.js 한 파일에 묶는다.
 // 장면(scenes3d.js)은 "카드 상태가 이렇게 바뀐다"는 단계 목록이고, 이 엔진은 바뀌기 전과 후의 위치 사이를 움직여 보여 준다.
 import {
-  BoxGeometry,
+  ExtrudeGeometry,
+  Shape,
   CanvasTexture,
   CircleGeometry,
   Color,
@@ -17,7 +18,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { CARD_T, apply, isHwatu, isRed, newState, pileOf } from './core3d.js';
+import { CARD_T, apply, isHwatu, newState, pileOf } from './core3d.js';
 import { buildProp } from './props3d.js';
 import { SCENARIOS, cardsOf } from './scenes3d.js';
 
@@ -88,50 +89,6 @@ function transformOf(sc, s, id) {
 // ── 카드 그림 ─────────────────────────────
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
-function drawPip(g, suit, cx, cy, size) {
-  const path = new Path2D(globalThis.CardUI.PIPS[suit]);
-  g.save();
-  g.translate(cx - size / 2, cy - size / 2);
-  g.scale(size / 24, size / 24);
-  g.fill(path);
-  g.restore();
-}
-
-function faceCanvas(id) {
-  const c = canvas(200, 280);
-  const g = c.getContext('2d');
-  const base = id.split('~')[0];
-  const rank = base.slice(0, -1);
-  const suit = base.slice(-1);
-  g.fillStyle = '#fbf6ea';
-  g.fillRect(0, 0, 200, 280);
-  g.strokeStyle = '#d9cfb8';
-  g.lineWidth = 5;
-  g.strokeRect(2.5, 2.5, 195, 275);
-  g.fillStyle = isRed(base) ? '#c21f30' : '#1d1a24';
-  g.textAlign = 'center';
-  g.textBaseline = 'top';
-  g.font = '700 40px "Gowun Batang", serif';
-  const corner = () => {
-    g.fillText(rank, 30, 12);
-    drawPip(g, suit, 30, 70, 26);
-  };
-  corner();
-  g.save();
-  g.translate(200, 280);
-  g.rotate(Math.PI);
-  corner();
-  g.restore();
-  if ('JQK'.includes(rank)) {
-    g.textBaseline = 'middle';
-    g.font = '700 118px "Gowun Batang", serif';
-    g.fillText(rank, 100, 146);
-  } else {
-    drawPip(g, suit, 100, 140, 92);
-  }
-  return c;
-}
-
 // 화투 그림은 평면 화면과 같은 SVG를 그림으로 불러와 그린다
 function svgImage(svg) {
   return new Promise((resolve) => {
@@ -159,34 +116,6 @@ async function hwatuCanvas(id) {
   return c;
 }
 
-function backCanvas(top, bottom, w = 200, h = 280) {
-  const c = canvas(w, h);
-  const g = c.getContext('2d');
-  g.fillStyle = '#fbf6ea';
-  g.fillRect(0, 0, w, h);
-  const grad = g.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, top);
-  grad.addColorStop(1, bottom);
-  g.fillStyle = grad;
-  g.fillRect(11, 11, w - 22, h - 22);
-  g.save();
-  g.beginPath();
-  g.rect(11, 11, w - 22, h - 22);
-  g.clip();
-  g.strokeStyle = 'rgba(255,255,255,0.16)';
-  g.lineWidth = 2.5;
-  for (let x = -h; x < w + h; x += 11) {
-    g.beginPath();
-    g.moveTo(x, 0);
-    g.lineTo(x + h, h);
-    g.moveTo(x + h, 0);
-    g.lineTo(x, h);
-    g.stroke();
-  }
-  g.restore();
-  return c;
-}
-
 function hwatuBackCanvas() {
   const c = canvas(200, 326);
   const g = c.getContext('2d');
@@ -201,16 +130,31 @@ function hwatuBackCanvas() {
   return c;
 }
 
-function feltCanvas() {
-  const c = canvas(512, 512);
-  const g = c.getContext('2d');
-  const grad = g.createRadialGradient(256, 256, 10, 256, 256, 256);
-  grad.addColorStop(0, '#1c7a67');
-  grad.addColorStop(0.35, '#13584b');
-  grad.addColorStop(1, '#0a3d36');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 512, 512);
-  return c;
+// 카드의 작은 곡률과 실제 두께를 분리한다. 뒤집었을 때도 인덱스가 바로 서도록 앞면의 V축을 반전한다.
+function cardGeometry(w, thickness, radius) {
+  const x = w / 2, y = CARD_D / 2, r = radius;
+  const shape = new Shape();
+  shape.moveTo(-x + r, -y);
+  shape.lineTo(x - r, -y);
+  shape.quadraticCurveTo(x, -y, x, -y + r);
+  shape.lineTo(x, y - r);
+  shape.quadraticCurveTo(x, y, x - r, y);
+  shape.lineTo(-x + r, y);
+  shape.quadraticCurveTo(-x, y, -x, y - r);
+  shape.lineTo(-x, -y + r);
+  shape.quadraticCurveTo(-x, -y, -x + r, -y);
+  const geo = new ExtrudeGeometry(shape, {depth: thickness, bevelEnabled: false, curveSegments: 4});
+  const {position, uv, normal} = geo.attributes;
+  const caps = geo.groups[0].count;
+  for (let i = 0; i < caps; i++) {
+    uv.setXY(i, .5 + position.getX(i) / w, .5 + normal.getZ(i) * position.getY(i) / CARD_D);
+  }
+  // ExtrudeGeometry의 첫 두 면은 바닥(-Z), 윗면(+Z) 순서이다.
+  geo.clearGroups();
+  geo.addGroup(0, caps / 2, 0);
+  geo.addGroup(caps / 2, caps / 2, 1);
+  geo.addGroup(caps, position.count - caps, 2);
+  return geo.translate(0, 0, -thickness / 2).rotateX(-Math.PI / 2);
 }
 
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -238,13 +182,13 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
 
   // 테이블 끝이 보이지 않게 배경과 안개를 펠트의 가장 어두운 색으로 맞춘다
   const scene = new Scene();
-  scene.background = new Color('#0a3d36');
-  scene.fog = new Fog('#0a3d36', 5, 11);
+  scene.background = new Color('#041b14');
+  scene.fog = new Fog('#041b14', 5, 11);
   const camera = new PerspectiveCamera(36, 1, 0.05, 40);
 
   scene.add(new HemisphereLight('#fff6e6', '#6e7a72', 1.6));
-  const sun = new DirectionalLight('#ffffff', 2.2);
-  sun.position.set(1.3, 3.4, 1.8);
+  const sun = new DirectionalLight('#fff6e3', 2.45);
+  sun.position.set(-1.6, 3.4, 1.4);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 0.5, far: 10 });
@@ -266,29 +210,34 @@ export async function mount(host, key, { onSay = () => {}, onView = () => {}, sl
   };
 
   // 테이블은 윗면만 그려서, 아래에서 볼 때는 보이지 않는다
-  const table = new Mesh(keep(new CircleGeometry(20, 96)), keep(new MeshStandardMaterial({ map: texture(feltCanvas()), roughness: 0.95 })));
+  const art = globalThis.DeckArt;
+  const felt = texture(art.velvet());
+  felt.repeat.set(6,6);
+  felt.offset.set(-2.5,-2.5);
+  const table = new Mesh(keep(new CircleGeometry(20, 96)), keep(new MeshStandardMaterial({ map: felt, roughness: .97 })));
   table.rotation.x = -Math.PI / 2;
   table.receiveShadow = true;
   scene.add(table);
 
   // 카드는 얇은 상자. 윗면이 뒷면, 아랫면이 앞면이다. 앞면으로 놓으려면 x축으로 반 바퀴 돌린다.
-  const cardGeo = keep(new BoxGeometry(CARD_W, T, CARD_D));
-  const hwatuGeo = keep(new BoxGeometry(HWATU_W, T, CARD_D));
+  const cardGeo = keep(cardGeometry(CARD_W, T, .045));
+  const hwatuGeo = keep(cardGeometry(HWATU_W, T, .018));
   const backs = {
-    red: keep(new MeshStandardMaterial({ map: texture(backCanvas('#8e1c2e', '#6f1524')), roughness: 0.55 })),
-    blue: keep(new MeshStandardMaterial({ map: texture(backCanvas('#27508f', '#1b3a6b')), roughness: 0.55 })),
+    red: keep(new MeshStandardMaterial({ map: texture(art.back(sc.blue ? 'ruby' : 'emerald')), roughness: 0.55 })),
+    blue: keep(new MeshStandardMaterial({ map: texture(art.back('blue')), roughness: 0.55 })),
     hwatu: keep(new MeshStandardMaterial({ map: texture(hwatuBackCanvas()), roughness: 0.5 })),
   };
-  const edgeMat = keep(new MeshStandardMaterial({ color: '#efe6d2', roughness: 0.8 }));
+  const edgeMat = keep(new MeshStandardMaterial({ color: '#ead6ab', roughness: 0.8 }));
+  const edgeShade = keep(new MeshStandardMaterial({ color: '#baa077', roughness: 0.8 }));
   const hwEdgeMat = keep(new MeshStandardMaterial({ color: '#5a0f18', roughness: 0.7 }));
   const goldMat = keep(new MeshStandardMaterial({ color: '#dcb76f', emissive: '#5a3f10', emissiveIntensity: 0.5, roughness: 0.4 }));
   const meshes = {};
-  allIds.forEach((id) => {
+  allIds.forEach((id, i) => {
     const hw = isHwatu(id);
-    const faceMat = keep(new MeshStandardMaterial({ map: texture(hw ? hwCanvases[id] : faceCanvas(id)), roughness: 0.55 }));
-    const edge = sc.marks.includes(id) ? goldMat : hw ? hwEdgeMat : edgeMat;
+    const faceMat = keep(new MeshStandardMaterial({ map: texture(hw ? hwCanvases[id] : art.face(id)), roughness: 0.55 }));
+    const edge = sc.marks.includes(id) ? goldMat : hw ? hwEdgeMat : i % 2 ? edgeShade : edgeMat;
     const back = hw ? backs.hwatu : sc.blue && sc.blue(id) ? backs.blue : backs.red;
-    const m = new Mesh(hw ? hwatuGeo : cardGeo, [edge, edge, back, faceMat, edge, edge]);
+    const m = new Mesh(hw ? hwatuGeo : cardGeo, [faceMat, back, edge]);
     m.castShadow = true;
     m.receiveShadow = true;
     scene.add(m);

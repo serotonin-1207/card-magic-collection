@@ -46,7 +46,7 @@
     const pick = '9H';
     const colX = [24, 50, 76];
     const layout = (d, mark) => L0.columns21(d).map((col, x) => col.map((id, y) =>
-      C(id, colX[x], 19 + y * 11, { up: 1, s: 0.5, hl: mark && id === pick ? 1 : 0 })));
+      C(id, colX[x], 19 + y * 10.3, { up: 1, strip: y < 6, s: 1.18, hl: mark && id === pick ? 1 : 0 })));
     const stacked = (d) => d.map((id, i) => C(id, 50 + i * 0.1, 56 - i * 0.2));
     const colOf = (d) => L0.columns21(d).findIndex((c) => c.includes(pick));
 
@@ -57,7 +57,7 @@
       deck = rounds[r - 1].after;
     }
     const finalDeck = deck;
-    const reveal = (say, o) => F(say, finalDeck.slice(0, 10).map((id, i) => C(id, 14 + i * 3.6, 52)), C(pick, 68, 52, o));
+    const reveal = (say, o) => F(say, finalDeck.slice(0, 10).map((id, i) => C(id, 14 + i * 3.6, 52)), C(pick, 72, 50, { ...o, s: 1.85, r: 6 }));
 
     // 위에서부터 한 장씩 왼쪽, 가운데, 오른쪽으로 돌아가며 놓는 모습
     const SIDE = ['왼쪽', '가운데', '오른쪽'];
@@ -105,13 +105,13 @@
       effect: '관객이 마음속으로 고른 카드를 손대지 않고 찾아냅니다. 마술사는 "어느 열에 있나요?"만 세 번 묻습니다.',
       principle: '카드를 한 장씩 돌아가며 놓으면 이웃한 카드가 서로 다른 열로 흩어집니다. 고른 카드가 있는 열을 가운데에 끼워 모으면 카드는 8~14번째로 좁혀집니다. 같은 일을 두 번 더 하면 범위가 9~13번째, 11번째로 줄어듭니다. 그래서 21장의 정중앙인 11번째에 반드시 도착합니다.',
       show: [
-        F('21장을 세 줄로 펼칩니다. 한 장을 마음속으로 고르세요.', layout(rounds[0].before)),
-        F('어느 줄에 있나요? 말만 해 주세요.', layout(rounds[0].before, 1)),
-        F('다시 모아서 또 펼칩니다.', stacked(rounds[0].after)),
-        F('이번에는 어느 줄인가요?', layout(rounds[1].before, 1)),
+        F('관객이 카드 한 장을 마음속으로 고릅니다.', layout(rounds[0].before)),
+        F('관객이 고른 하트 9는 왼쪽 줄에 있네요.', layout(rounds[0].before, 1)),
+        F('줄의 위치만 듣고 카드를 모읍니다.', stacked(rounds[0].after)),
+        F('다시 펼쳐 보죠. 이번에는 어느 줄인가요?', layout(rounds[1].before, 1)),
         F('마지막으로 한 번만 더 묻겠습니다.', layout(rounds[2].before, 1)),
         F('이제 카드가 저에게 말을 겁니다.', stacked(finalDeck)),
-        reveal('당신이 고른 카드는 이것입니다.', hl),
+        reveal('세 번의 질문 끝에 찾은 카드, 하트 9입니다.', hl),
       ],
       steps: [
         { t: '한 장씩 돌아가며 세 열에 놓습니다',

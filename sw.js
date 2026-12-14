@@ -1,5 +1,5 @@
 // 인터넷이 되면 최신 파일을, 안 되거나 느리면 저장해 둔 파일을 쓴다.
-const VERSION = 'card-magic-48';
+const VERSION = 'card-magic-50';
 const FONT_CACHE = 'card-magic-fonts';
 const NETWORK_WAIT_MS = 2500;
 const SHELL = [
@@ -7,6 +7,9 @@ const SHELL = [
   'index.html',
   'manifest.webmanifest',
   'css/style.css',
+  'assets/prophecy.webp',
+  'assets/gallery.webp',
+  'assets/gowun-bold.woff2',
   'js/logic.js',
   'js/tricks.js',
   'js/tricks-more.js',
@@ -53,6 +56,7 @@ const SHELL = [
   'js/tricks-kf36.js',
   'js/tricks-kf37.js',
   'js/tricks-kf38.js',
+  'js/deck-art.js',
   'js/stage.js',
   'js/proto3d.js',
   'js/app.js',
@@ -69,7 +73,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== FONT_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('card-magic-') && k !== VERSION && k !== FONT_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -106,7 +110,7 @@ async function networkThenCache(request) {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
-  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com' || (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('/pretendard'))) {
+  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     e.respondWith(fontFirstFromCache(e.request));
   } else if (url.origin === location.origin) {
     e.respondWith(networkThenCache(e.request));

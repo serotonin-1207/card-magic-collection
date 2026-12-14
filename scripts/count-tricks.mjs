@@ -15,6 +15,9 @@ const edit = (path, pairs) => {
   pairs.forEach(([re, to]) => { s = s.replace(re, to); });
   writeFileSync(path, s);
 };
+edit('index.html', [
+  [/직접 체험하고 배워보는 \d+가지 마술/, `직접 체험하고 배워보는 ${n}가지 마술`],
+]);
 edit('store/listing-ko.md', [
   [/화투·카드·동전·숫자 마술 \d*가지\. 3D로/, `화투·카드·동전·숫자 마술 ${n}가지. 3D로`],
   [/화투 마술 \d*가지, 트럼프 마술 \d*가지, 동전·숫자·생활 도구 마술 \d*가지를/, `화투 마술 ${c.hwatu}가지, 트럼프 마술 ${c.trump}가지, 동전·숫자·생활 도구 마술 ${other}가지를`],

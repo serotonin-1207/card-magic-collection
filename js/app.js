@@ -4,8 +4,9 @@
   const { Stage, Player, miniCard, cardName, pipSvg } = CardUI;
   const L = globalThis.Logic;
   const TRICKS = globalThis.TRICKS;
+  const byId = new Map(TRICKS.map((t) => [t.id, t]));
   const CATS = globalThis.CATEGORIES;
-  if (L.fixJosaDeep) L.fixJosaDeep(TRICKS); // "덱를" 같은 조사를 바로잡는다
+  L.fixJosaDeep(TRICKS);
   const app = document.getElementById('app');
   const main = document.getElementById('view');
   const nav = document.getElementById('nav');
@@ -27,56 +28,113 @@
 
   // ── 공용 조각 ─────────────────────────
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const face = (t) => {
-    for (let i = t.show.length - 1; i >= 0; i--) {
-      const hit = t.show[i].cards.find((c) => c.hl && CardUI.parse(c.id));
-      if (hit) return hit.id.split('~')[0];
-    }
-    return t.deck === 'hwatu' ? 'H12G' : 'AS';
-  };
-  // 목록 앞의 그림: 카드 마술은 카드, 소품 마술은 공연 끝의 강조된 소품
-  const LEAD_PROP = { coin: { p: 'coin' }, mind: { p: 'note', txt: '?' }, object: { p: 'cup' } };
-  const lead = (t) => {
-    if (!LEAD_PROP[deckOf(t)]) return miniCard(face(t), 'lead');
-    let it = LEAD_PROP[deckOf(t)];
-    for (let i = t.show.length - 1; i >= 0; i--) {
-      const hit = t.show[i].cards.find((c) => c.p && c.hl && c.p !== 'hand');
-      if (hit) { it = hit; break; }
-    }
-    return `<span class="mini lead pm pm-${it.p}" aria-hidden="true">${CardUI.propHTML(it)}</span>`;
-  };
   const levelText = ['', '쉬움', '보통', '어려움'];
   const levelPips = (n) => `<span class="pips" role="img" aria-label="난도 ${levelText[n]}">${[1, 2, 3].map((i) => pipSvg('S', i <= n ? 'on' : 'off')).join('')}</span>`;
-  const timeText = (m) => (m >= 60 ? `연습 ${Math.round(m / 60)}시간` : `연습 ${m}분`);
+  const timeText = (m) => m % 60 === 0 ? `연습 ${m / 60}시간` : `연습 ${m}분`;
 
-  // ── 아이콘(선 그림) ──────────────────
-  const ICON = {
-    back: '<path d="M15 5l-7 7 7 7"/>',
-    chev: '<path d="M9 5l7 7-7 7"/>',
-    play: '<path d="M8 5.5v13l10.5-6.5z" class="fill"/>',
-    pause: '<path d="M8 5h3v14H8zM13 5h3v14h-3z" class="fill"/>',
-    again: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/>',
-    slow: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9.5 3h5"/>',
-    dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.3" class="fill"/><circle cx="15" cy="15" r="1.3" class="fill"/><circle cx="15" cy="9" r="1.3" class="fill"/><circle cx="9" cy="15" r="1.3" class="fill"/>',
-    search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
-    flame: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.6 2.3-4.8.2 1.6.9 2.6 1.9 3.1C11 9.4 10.6 6 12 3z"/>',
-    star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8-4.3-4.1 5.9-.8z"/>',
-    heart: '<path d="M12 20s-7.5-4.8-7.5-10A4.3 4.3 0 0 1 12 7.2 4.3 4.3 0 0 1 19.5 10c0 5.2-7.5 10-7.5 10z"/>',
-    book: '<path d="M5 4.5h9a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h9"/>',
-    cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
-    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-    spark: '<path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"/>',
+  // ── 현재 화면 정리 ────────────────────
+  let cleanup = () => {};
+  let route = 'home';
+  const deckOf = (t) => t.deck || 'trump';
+  const DECK_LABEL = { trump: '트럼프', hwatu: '화투', coin: '동전', mind: '숫자·마음', object: '생활 도구' };
+  const DECKS = [
+    { key: 'all', label: '전체', match: () => true },
+    ...Object.keys(DECK_LABEL).map((key) => ({ key, label: DECK_LABEL[key], match: (t) => deckOf(t) === key })),
+  ];
+
+  function makeStage(host, tall = false) {
+    host.classList.add('felt');
+    if (tall) host.classList.add('tall');
+    const stage = new Stage(host);
+    return stage;
+  }
+
+  // ── 홈 ────────────────────────────────
+  function todayTrick() {
+    const d = new Date();
+    const n = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate();
+    return TRICKS[n % TRICKS.length];
+  }
+
+  // 아이콘은 별도 네트워크 요청 없이 표시한다.
+  const paths = {
+    list: 'M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13',
+    picks: 'M12 2l3 6.5 7 .9-5.2 4.9 1.4 7-6.2-3.6-6.2 3.6 1.4-7L2 9.4l7-.9Z',
+    pause: 'M8 5v14M16 5v14',
+    replay: 'M3 11a9 9 0 1 1 2 7M3 4v7h7',
+    slow: 'M2 16a10 10 0 0 1 20 0M5 18h14M12 15l-5-6',
+    home: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+    lab: 'M3 18 15 6l3 3L6 21zM12 9l3 3M6 3v5M3.5 5.5h5M19 14v6M16 17h6M19 2v3M17.5 3.5h3',
+    me: 'M12 20.5 4 13C-2 6.5 6 0 12 6.5 18 0 26 6.5 20 13z',
+    shuffle: 'M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 4.5-3M14 9c1-1.5 2.5-3 4-3h3m-3-3 3 3-3 3',
+    search: 'M17 10.5a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 16l6 6',
+    filters: 'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm6 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+    play: 'M6.5 4.8Q6.5 3 8 4l12 7q1.5 1 0 2L8 20q-1.5 1-1.5-.8z',
+    next: 'm9 5 7 7-7 7', prev: 'm15 5-7 7 7 7', down: 'm6 9 6 6 6-6',
+    clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2',
+    star: 'M9 3Q9 12 1 13q8 1 8 9 1-8 8-9-7-1-8-10ZM19 1q0 5-4 5 4 0 4 5 0-5 4-5-4 0-4-5Z',
+    coin: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z',
+    hwatu: 'M12 7C7 0 1 7 7 11c-8 2-4 11 3 6-1 7 10 5 6-2 8 1 7-9 0-6 3-7-5-9-4-2ZM14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+    object: 'M3 5h15v6a7 7 0 0 1-7 7h-1a7 7 0 0 1-7-7zM18 7h2a3 3 0 0 1 0 6h-2M4 21h14',
+    book: 'M12 6q-5-3-10-1v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
   };
-  const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
-  // 도구 종류마다 대표 그림
-  const DECK_ART = {
-    trump: pipSvg('S'),
-    hwatu: '<svg class="pip" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6.2" r="3.6"/><circle cx="17.5" cy="10.2" r="3.6"/><circle cx="15.4" cy="16.7" r="3.6"/><circle cx="8.6" cy="16.7" r="3.6"/><circle cx="6.5" cy="10.2" r="3.6"/><circle cx="12" cy="12" r="2.4" fill="#ffd36b"/></svg>',
-    coin: '<svg class="pip" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="1.5"/></svg>',
-    mind: '<svg class="pip" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.1 5.4 5.4 2.1-5.4 2.1L12 18.5l-2.1-5.4L4.5 11l5.4-2.1z"/><circle cx="18.5" cy="18.5" r="1.8"/></svg>',
-    object: '<svg class="pip" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12l-1.6 12.5a2 2 0 0 1-2 1.5H9.6a2 2 0 0 1-2-1.5z"/><ellipse cx="12" cy="6" rx="6" ry="2"/></svg>',
+  const icon = (name) => `<svg class="ic ic-${name}" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
+  nav.querySelectorAll('button').forEach((b) => b.insertAdjacentHTML('afterbegin', icon(b.dataset.go)));
+  const random = app.querySelector('[data-random]');
+  random.insertAdjacentHTML('afterbegin', icon('shuffle'));
+  random.onclick = () => {
+    const pool = TRICKS.filter((t) => `t-${t.id}` !== route);
+    go(`t-${pool[Math.floor(Math.random() * pool.length)].id}`);
   };
+
+  // 사진 시트의 왼쪽 위부터 가로로 읽은 순서가 추천 목록 순서다.
+  const featuredIds = ['four-aces', 'french-drop', 'hw-think-month', 'cups-ball',
+    'key-card', 'num-1089', 'coin-parity', 'dice-sum', 'twenty-one', 'clock',
+    'rope-restore', 'hw-godori', 'cloth-color-change', 'one-ahead', 'coin-multiply', 'ambitious'];
+  function cover(t) {
+    const selected = featuredIds.indexOf(t.id);
+    if (selected !== -1) return selected;
+    const title = t.title;
+    const index = TRICKS.indexOf(t);
+    switch (deckOf(t)) {
+      case 'trump':
+        if (/열쇠/.test(title)) return 4;
+        if (/시계/.test(title)) return 9;
+        if (/에이스/.test(title)) return 0;
+        return index % 2 ? 15 : 8;
+      case 'hwatu': return index % 2 || t.lab ? 2 : 11;
+      case 'coin': return /나누|늘어|덮은|여러|모으/.test(title) ? 6 : [1, 14, 6][index % 3];
+      case 'mind': return /주사위/.test(title) ? 7 : /달력|날짜|시계|생일/.test(title) ? 9 : index % 2 ? 5 : 13;
+      case 'object':
+        if (/매듭|끈|줄|실 /.test(title)) return 10;
+        if (/종이|쪽지|지폐|연필/.test(title)) return 13;
+        return /컵|잔|공/.test(title) ? 3 : 12;
+    }
+  }
+  function photo(t) {
+    const i = cover(t);
+    return `<span class="photo" aria-hidden="true" style="background-position:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100 / 3}%"></span>`;
+  }
+
+  const featured = featuredIds.map((id) => byId.get(id)).filter(Boolean);
+  const catalogue = [...featured, ...TRICKS.filter((t) => !featured.includes(t))];
+  const kinds = { all: icon('home'), trump: pipSvg('S'), hwatu: icon('hwatu'), coin: icon('coin'), mind: icon('star'), object: icon('object') };
+  const batch = 24;
+  const defaults = { query: '', deck: 'all', cat: '전체', level: 0, order: '추천순', limit: batch };
+  const ui = { ...defaults, slide: 0 };
+
+  const tile = (t) => `<li class="tile">
+    <button class="open" data-go="t-${t.id}">
+      <span class="cover">${photo(t)}<span class="tag">${DECK_LABEL[deckOf(t)]}</span></span>
+      <span class="summary">
+        <strong>${esc(t.title)}</strong>
+        <span class="hook">${esc(t.hook)}</span>
+        <span class="meta">${levelPips(t.level)}${levelText[t.level]}<i></i>${icon('clock')}${timeText(t.mins)}<span class="types">${esc(t.cats.join(' · '))}</span></span>
+        ${progressOf(t) ? `<span class="tile-progress"><progress aria-label="진도" max="100" value="${progressOf(t)}"></progress>${progressOf(t)}%</span>` : ''}
+      </span>
+    </button>
+    <button class="save" data-save="${t.id}" aria-label="${esc(t.title)} 저장" aria-pressed="${store.fav.includes(t.id)}">${icon('me')}</button>
+  </li>`;
 
   // ── 학습 기록: 날짜, 최근 본 마술, 비법 진도 ──
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -99,68 +157,7 @@
     const learn = seenOf(t) / t.steps.length;
     return Math.round(learn * 60 + (doneCount(t.id) / PRACTICE.length) * 40);
   };
-  const recent = () => (store.recent || []).map((id) => TRICKS.find((t) => t.id === id)).filter(Boolean);
-  const bar = (p) => `<span class="bar" role="img" aria-label="진도 ${p}%"><i style="width:${p}%"></i></span>`;
-  const ring = (p, label) => {
-    const c = 2 * Math.PI * 26;
-    return `<span class="ring" role="img" aria-label="${label} ${p}%"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" class="ring-bg"/><circle cx="32" cy="32" r="26" class="ring-fg" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p / 100)}"/></svg><b>${p}<small>%</small></b></span>`;
-  };
-
-  const trickRow = (t) => {
-    const p = progressOf(t);
-    return `
-    <li><button class="row" data-go="t-${t.id}">
-      <span class="row-art deck-${deckOf(t)}">${lead(t)}</span>
-      <span class="row-main">
-        <span class="row-kicker">${DECK_LABEL[deckOf(t)]} · ${esc(t.cats.join(' · '))}</span>
-        <span class="row-title">${esc(t.title)}${store.fav.includes(t.id) ? icon('heart', 'fav') : ''}</span>
-        <span class="row-hook">${esc(t.hook)}</span>
-        <span class="row-meta">${levelPips(t.level)}<span>${levelText[t.level]}</span><span class="dot"></span><span>${timeText(t.mins)}</span>${p ? `<span class="dot"></span><span class="gold">진도 ${p}%</span>` : ''}</span>
-      </span>
-      ${icon('chev', 'row-chev')}
-    </button></li>`;
-  };
-  const tile = (t) => {
-    const p = progressOf(t);
-    return `<button class="tile" data-go="t-${t.id}">
-      <span class="tile-art deck-${deckOf(t)}">${lead(t)}</span>
-      <span class="tile-kicker">${DECK_LABEL[deckOf(t)]}</span>
-      <span class="tile-title">${esc(t.title)}</span>
-      <span class="tile-meta">${levelPips(t.level)}<span>${timeText(t.mins).replace('연습 ', '')}</span></span>
-      ${p ? bar(p) : ''}
-    </button>`;
-  };
-  const shelf = (title, sub, list, more) => (list.length ? `
-    <section class="shelf">
-      <div class="shelf-head"><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${more ? `<button class="link" ${more}>모두 보기</button>` : ''}</div>
-      <div class="tiles">${list.map(tile).join('')}</div>
-    </section>` : '');
-
-  // ── 현재 화면 정리 ────────────────────
-  let cleanup = () => {};
-  let route = 'home';
-  const ui = { query: '', cat: '전체', deck: 'all' };
-  const isHwatu = (t) => t.deck === 'hwatu';
-  const deckOf = (t) => t.deck || 'trump';
-  const DECK_LABEL = { trump: '트럼프', hwatu: '화투', coin: '동전', mind: '숫자·마음', object: '생활 도구' };
-  const DECKS = [
-    { key: 'all', label: '전체', match: () => true },
-    ...Object.keys(DECK_LABEL).map((key) => ({ key, label: DECK_LABEL[key], match: (t) => deckOf(t) === key })),
-  ];
-
-  function makeStage(host, tall = false) {
-    host.classList.add('felt');
-    if (tall) host.classList.add('tall');
-    const stage = new Stage(host);
-    return stage;
-  }
-
-  // ── 홈 ────────────────────────────────
-  function todayTrick() {
-    const d = new Date();
-    const n = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate();
-    return TRICKS[n % TRICKS.length];
-  }
+  const recent = () => (store.recent || []).map((id) => byId.get(id)).filter(Boolean);
 
   // 날마다 바뀌는 추천 줄: 같은 날에는 같은 순서
   const daily = (list, n, salt) => {
@@ -168,160 +165,272 @@
     return L.shuffle(list, L.seeded(d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate() + salt)).slice(0, n);
   };
 
-  function viewHome() {
-    const pick = todayTrick();
-    const mins = (t) => t.mins;
-    const quick = daily(TRICKS.filter((t) => t.level === 1 && mins(t) <= 10), 10, 1);
-    const math = daily(TRICKS.filter((t) => t.cats.includes('수학 원리')), 10, 2);
-    const skill = daily(TRICKS.filter((t) => t.cats.includes('손기술') && t.level >= 2), 10, 3);
-    const mind = daily(TRICKS.filter((t) => t.cats.includes('심리') || t.cats.includes('착시')), 10, 4);
-    const cont = recent().filter((t) => progressOf(t) < 100).slice(0, 10);
-    const learned = TRICKS.filter((t) => seenOf(t) >= t.steps.length).length;
-    const st = streak();
-    main.innerHTML = `
-      <header class="hello">
-        <div class="brand"><span class="logo">${pipSvg('S')}</span><div><h1>마술 모음</h1><p>${TRICKS.length}가지 마술 · 공연부터 비법까지</p></div></div>
-        <button class="icon-btn" data-random aria-label="아무 마술이나 열기">${icon('dice')}</button>
-      </header>
-      <div class="stats" role="list">
-        <div role="listitem"><b>${st}</b><span>${icon('flame')}연속 일수</span></div>
-        <div role="listitem"><b>${learned}</b><span>${icon('book')}비법 익힘</span></div>
-        <div role="listitem"><b>${mastered()}</b><span>${icon('star')}공연 완료</span></div>
+  // 최고 도달 단계(seen)와 마지막으로 본 단계(lessons)를 별도로 유지한다.
+  const stepOf = (t) => store.lessons.find((item) => item.id === t.id)?.step ?? Math.max(0, seenOf(t) - 1);
+  store.seen ||= {};
+  store.lessons = (store.lessons || []).filter(({id, step}) => Number.isInteger(step) && byId.get(id)?.steps[step]);
+  for (const {id, step} of store.lessons) store.seen[id] = Math.max(store.seen[id] || 0, step + 1);
+
+  const lastLesson = () => {
+    const ids = [...store.lessons.map(({id}) => id), ...(store.recent || []), ...Object.keys(store.seen)];
+    const t = ids.map((id) => byId.get(id)).find((item) => item && seenOf(item) && progressOf(item) < 100);
+    return t && {id: t.id, step: stepOf(t)};
+  };
+  const ring = (p, label) => `<span class="ring" role="img" aria-label="${label} ${p}%" style="--value:${p}%"><b>${p}%</b></span>`;
+
+  function collection(title, list, empty = '', shorten = false) {
+    if (!list.length && !empty) return '';
+    return `<section class="collection">
+      <div class="collection-head"><h2>${title}</h2><span>${list.length}</span>
+        ${shorten && list.length > 4 ? '<button data-expand aria-expanded="false">모두 보기</button>' : ''}
       </div>
-      <section class="hero-card" aria-label="오늘의 마술">
+      ${list.length ? `<ul class="grid${shorten ? ' short' : ''}">${list.map(tile).join('')}</ul>` : `<p class="hint">${empty}</p>`}
+    </section>`;
+  }
+
+  function viewPicks() {
+    const t = todayTrick();
+    const themes = [
+      ['10분 안에 배우는 첫 마술', (item) => item.level === 1 && item.mins <= 10, 1],
+      ['숫자로 푸는 마술', (item) => item.cats.includes('수학 원리'), 2],
+      ['심리와 착시', (item) => item.cats.some((c) => c === '심리' || c === '착시'), 4],
+      ['손기술 도전', (item) => item.level >= 2 && item.cats.includes('손기술'), 3],
+    ];
+    main.innerHTML = `
+      <section class="daily">
         <div id="hero" class="stage"></div>
-        <div class="hero-body">
-          <span class="eyebrow">${icon('spark')}오늘의 마술 · ${DECK_LABEL[deckOf(pick)]}</span>
-          <h2>${esc(pick.title)}</h2>
-          <p id="hero-say" class="say" aria-live="off"></p>
-          <div class="hero-foot">
-            <span class="pill">${levelPips(pick.level)}${levelText[pick.level]}</span>
-            <span class="pill">${icon('clock')}${timeText(pick.mins).replace('연습 ', '')}</span>
-            <button class="btn gold-btn" data-go="t-${pick.id}">배우기${icon('chev')}</button>
+        <div class="daily-copy">
+          <span class="eyebrow">${icon('star')}오늘의 마술</span>
+          <h1>${esc(t.title)}</h1>
+          <p id="hero-say" class="say"></p>
+          <div class="actions">
+            <button class="btn gold-btn" data-go="t-${t.id}">${icon('play')}공연 보기</button>
+            <button class="btn" data-go="learn-${t.id}">${icon('book')}비법 배우기</button>
           </div>
+          <button id="pause-daily" class="ghost"></button>
         </div>
       </section>
-      ${shelf('이어서 배우기', '보다 만 마술을 이어서 익혀 보세요', cont)}
-      <section class="deck-grid" aria-label="도구별로 보기">
-        ${DECKS.filter((d) => d.key !== 'all').map((d) => `<button class="deck-tile deck-${d.key}" data-deck-jump="${d.key}"><span class="deck-ic">${DECK_ART[d.key]}</span><b>${d.label}</b><span>${TRICKS.filter(d.match).length}가지</span></button>`).join('')}
-      </section>
-      ${shelf('10분이면 되는 첫 마술', '준비도 연습도 짧아요', quick)}
-      ${shelf('숫자가 대신 해 주는 마술', '원리만 알면 저절로 성공', math)}
-      ${shelf('마음을 읽는 척, 눈을 속이는 척', '심리와 착시', mind)}
-      ${shelf('손기술 도전', '조금 오래 걸려도 무대가 달라져요', skill)}
-      <section id="browse" class="browse" aria-label="모든 마술">
-        <div class="shelf-head"><div><h2>모든 마술</h2><p id="hits" class="hits"></p></div></div>
-        <div class="browse-head">
-          <label class="search">${icon('search')}<span class="sr">마술 검색</span>
-            <input id="q" type="search" placeholder="이름, 원리, 도구로 찾기" value="${esc(ui.query)}" autocomplete="off">
-          </label>
-          <div class="chips" role="group" aria-label="도구 종류">
-            ${DECKS.map((d) => `<button class="chip" data-deck="${d.key}" aria-pressed="${ui.deck === d.key}">${d.label}<i>${TRICKS.filter(d.match).length}</i></button>`).join('')}
-          </div>
-          <div class="chips sub" role="group" aria-label="분류">
-            ${['전체', ...CATS].map((c) => `<button class="chip" data-cat="${c}" aria-pressed="${ui.cat === c}">${c}</button>`).join('')}
-          </div>
-        </div>
-        <ul id="list" class="rows"></ul>
-      </section>`;
+      ${collection('최근 본 마술', recent(), '', true)}
+      ${themes.map(([title, match, salt]) => collection(title, daily(TRICKS.filter(match), 10, salt), '', true)).join('')}`;
 
     const stage = makeStage(main.querySelector('#hero'));
-    const sayEl = main.querySelector('#hero-say');
-    const player = new Player(stage, (f) => { sayEl.textContent = f.say; });
-    player.load(pick.show, { loop: true });
+    const say = main.querySelector('#hero-say');
+    const pause = main.querySelector('#pause-daily');
+    const player = new Player(stage, (f, i, n, playing) => {
+      say.textContent = f.say;
+      pause.textContent = playing ? '미리보기 일시정지' : '미리보기 재생';
+      pause.hidden = n < 2;
+    });
+    player.load(t.show, { loop: true, autoplay: !matchMedia('(prefers-reduced-motion: reduce)').matches });
+    pause.onclick = () => player.toggle();
     cleanup = () => { player.stop(); stage.destroy(); };
+  }
 
-    const listEl = main.querySelector('#list');
-    const hitsEl = main.querySelector('#hits');
-    const paint = () => {
-      const q = ui.query.trim().toLowerCase();
-      const inDeck = DECKS.find((d) => d.key === ui.deck).match;
-      const hits = TRICKS.filter((t) => inDeck(t) && (ui.cat === '전체' || t.cats.includes(ui.cat))
-        && (!q || [t.title, t.en, t.hook, t.effect, t.principle, ...t.cats, DECK_LABEL[deckOf(t)]].join(' ').toLowerCase().includes(q)));
-      hitsEl.textContent = `${hits.length}가지`;
-      listEl.innerHTML = hits.length ? hits.map(trickRow).join('')
-        : `<li class="empty">조건에 맞는 마술이 없습니다. 다른 말로 찾거나 분류를 전체로 바꿔 보세요.</li>`;
-      main.querySelectorAll('[data-cat]').forEach((c) => c.setAttribute('aria-pressed', c.dataset.cat === ui.cat));
-      main.querySelectorAll('[data-deck]').forEach((c) => c.setAttribute('aria-pressed', c.dataset.deck === ui.deck));
+  function resumeLink({id, step}) {
+    const t = byId.get(id);
+    return `<button class="resume" data-go="learn-${id}">
+      ${icon('book')}<span>이어서 배우기</span><strong>${esc(t.title)}</strong>
+      <small>${step + 1} / ${t.steps.length}단계</small>${icon('next')}
+    </button>`;
+  }
+
+  function viewHome() {
+    const latest = lastLesson();
+    const slides = [
+      { t: byId.get('twenty-one'), label: '추천 마술', intro: '마음속으로 카드 한 장을 골라 보세요.<br>세 번의 질문으로 당신의 카드를 찾아냅니다.' },
+      { t: TRICKS.find((t) => t.lab === 'labmonth'), label: '추천 체험', intro: '1월부터 12월 중 한 달을 떠올려 보세요.<br>화투 네 묶음으로 당신의 마음을 읽어 볼게요.' },
+      { t: todayTrick(), label: '오늘의 마술' },
+    ];
+    main.innerHTML = `
+      <section class="spotlight" aria-label="추천 마술">
+        <div id="feature" aria-live="polite"></div>
+        <div class="switch">
+          <button data-dir="-1" aria-label="이전 추천 마술">${icon('prev')}</button>
+          <span id="number"></span>
+          <button data-dir="1" aria-label="다음 추천 마술">${icon('next')}</button>
+        </div>
+      </section>
+      ${latest ? resumeLink(latest) : ''}
+      <section class="catalog" aria-labelledby="library">
+        <div class="browse-head">
+        <div class="tools">
+          <h2 id="library">마술 둘러보기 <span id="hits" aria-live="polite"></span></h2>
+          <div class="lookup">
+            <label class="search">${icon('search')}<span class="sr">마술 검색</span>
+              <input id="q" type="search" placeholder="이름, 도구, 기술 검색" value="${esc(ui.query)}" autocomplete="off">
+            </label>
+            <button id="filter" aria-expanded="false" aria-controls="extra">${icon('filters')}필터<span></span></button>
+          </div>
+        </div>
+        <div class="options">
+          <div class="kinds" role="group" aria-label="도구 종류">
+            ${DECKS.map((d) => `<button data-deck="${d.key}" title="${TRICKS.filter(d.match).length}가지">${kinds[d.key]}${d.label}</button>`).join('')}
+          </div>
+          <div class="layout">
+            <label class="sort"><span class="sr">정렬</span>
+              <select id="order">${['추천순','쉬운순','연습 시간순','이름순'].map((s) => `<option ${ui.order === s ? 'selected' : ''}>${s}</option>`).join('')}</select>${icon('down')}
+            </label>
+            <button id="layout" aria-label="설명과 함께 목록 보기" title="설명과 함께 목록 보기" aria-pressed="${!!store.compact}">${icon('list')}</button>
+          </div>
+        </div>
+        </div>
+        <div id="extra" hidden>
+          <div role="group" aria-label="난이도"><b>난이도</b>${['전체',...levelText.slice(1)].map((s,i) => `<button data-level="${i}">${s}</button>`).join('')}</div>
+          <div role="group" aria-label="분류"><b>분류</b>${['전체', ...CATS].map((c) => `<button data-cat="${c}">${c}</button>`).join('')}</div>
+          <button data-reset>검색 조건 초기화</button>
+        </div>
+        <ul id="list" class="grid${store.compact ? ' compact' : ''}"></ul>
+        <button id="more" class="btn">더 보기 ${icon('down')}</button>
+      </section>`;
+
+    const el = (sel) => main.querySelector(sel);
+    function feature() {
+      const {t, label, intro} = slides[ui.slide];
+      el('#feature').innerHTML = `
+        <div class="art">${ui.slide ? photo(t) : ''}</div>
+        <div class="feature-copy">
+          <span class="eyebrow">${icon('star')}${label}</span>
+          <h1 class="${t.title.length > 10 ? 'long' : ''}">${esc(t.title)}</h1>
+          <p>${intro || esc(t.hook)}</p>
+          <div class="actions">
+            <button class="btn gold-btn" data-go="${t.lab || 't-' + t.id}">${icon('play')}${t.lab ? '직접 체험' : '공연 보기'}</button>
+            <button class="btn" data-go="${(t.lab ? 't-' : 'learn-') + t.id}">${t.lab ? icon('lab') + '공연 보기' : icon('book') + '비법 배우기'}</button>
+          </div>
+        </div>`;
+      el('#number').innerHTML = `<b>0${ui.slide + 1}</b> / 0${slides.length}`;
+    }
+    feature();
+
+    const list = el('#list');
+    const revealResults = () => {
+      const catalog = el('.catalog');
+      if (catalog.getBoundingClientRect().top < 0) catalog.scrollIntoView({ block: 'start' });
     };
-    const toBrowse = () => main.querySelector('#browse').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    main.querySelectorAll('[data-deck]').forEach((c) => c.addEventListener('click', () => { ui.deck = c.dataset.deck; paint(); }));
-    main.querySelectorAll('[data-deck-jump]').forEach((c) => c.addEventListener('click', () => { ui.deck = c.dataset.deckJump; ui.cat = '전체'; paint(); toBrowse(); }));
-    main.querySelector('#q').addEventListener('input', (e) => { ui.query = e.target.value; paint(); });
-    main.querySelectorAll('[data-cat]').forEach((c) => c.addEventListener('click', () => { ui.cat = c.dataset.cat; paint(); }));
-    main.querySelector('[data-random]').addEventListener('click', () => go(`t-${TRICKS[Math.floor(Math.random() * TRICKS.length)].id}`));
+    const sorters = {
+      '연습 시간순': (a,b) => a.mins - b.mins,
+      '쉬운순': (a,b) => a.level - b.level || a.mins - b.mins,
+      '이름순': (a,b) => a.title.localeCompare(b.title,'ko'),
+    };
+    let hits;
+    function paint() {
+      const q = ui.query.toLowerCase().replace(/\s/g, '');
+      const match = DECKS.find((d) => d.key === ui.deck).match;
+      hits = catalogue.filter((t) => match(t) && (!ui.level || t.level === ui.level)
+        && (ui.cat === '전체' || t.cats.includes(ui.cat))
+        && (!q || [t.title, t.en, t.need, t.hook, t.effect, t.principle, ...t.cats, DECK_LABEL[deckOf(t)]].some((s) => String(s).toLowerCase().replace(/\s/g, '').includes(q))));
+      if (sorters[ui.order]) hits.sort(sorters[ui.order]);
+      el('#hits').textContent = hits.length;
+      for (const key of ['deck','cat','level']) {
+        main.querySelectorAll(`[data-${key}]`).forEach((c) => c.setAttribute('aria-pressed', c.dataset[key] === String(ui[key])));
+      }
+      const active = Number(!!ui.level) + Number(ui.cat !== '전체');
+      el('#filter span').textContent = active || '';
+      list.innerHTML = hits.length ? hits.slice(0, ui.limit).map(tile).join('')
+        : '<li class="empty">조건에 맞는 마술이 없어요. <button data-reset>검색 조건 초기화</button></li>';
+      el('#more').hidden = hits.length <= ui.limit;
+    }
+    el('#q').oninput = (e) => { ui.query = e.target.value; ui.limit = batch; paint(); revealResults(); };
+    el('#order').onchange = (e) => { ui.order = e.target.value; ui.limit = batch; paint(); revealResults(); };
+    main.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const d = b.dataset;
+      if (d.dir) {
+        ui.slide = (ui.slide + Number(d.dir) + slides.length) % slides.length;
+        feature();
+      } else if (b.id === 'layout') {
+        store.compact = list.classList.toggle('compact');
+        save();
+        b.setAttribute('aria-pressed', store.compact);
+      } else if (b.id === 'filter') {
+        const panel = el('#extra');
+        panel.hidden = !panel.hidden;
+        b.setAttribute('aria-expanded', !panel.hidden);
+        revealResults();
+      } else if (b.id === 'more') {
+        const start = ui.limit;
+        ui.limit += batch;
+        list.insertAdjacentHTML('beforeend', hits.slice(start, ui.limit).map(tile).join(''));
+        b.hidden = hits.length <= ui.limit;
+        list.children[start].querySelector('button').focus({preventScroll:true});
+      } else if (d.deck || d.cat || d.level || b.hasAttribute('data-reset')) {
+        if (d.deck) ui.deck = d.deck;
+        else if (d.cat) ui.cat = d.cat;
+        else if (d.level) ui.level = Number(d.level);
+        else {
+          Object.assign(ui,defaults);
+          el('#q').value = '';
+          el('#order').value = ui.order;
+          el('#q').focus();
+        }
+        ui.limit = batch;
+        paint();
+        revealResults();
+      }
+    };
     paint();
   }
 
+  function toggleFavorite(id) {
+    const on = !store.fav.includes(id);
+    store.fav = on ? [...store.fav, id] : store.fav.filter((x) => x !== id);
+    save();
+    return on;
+  }
+
   // ── 마술 상세 ─────────────────────────
-  function viewTrick(t) {
-    let tab = 'show';
-    let step = 0;
-    // 기록: 최근 본 마술, 오늘 배운 날
-    store.recent = [t.id, ...(store.recent || []).filter((x) => x !== t.id)].slice(0, 12);
-    store.seen = store.seen || {};
+  function setPlayback(button, playing) {
+    button.innerHTML = playing ? icon('pause') + '일시정지' : icon('play') + '재생';
+  }
+
+  function viewTrick(t, tab = 'show') {
+    let step = stepOf(t);
+    store.recent = [t.id, ...(store.recent || []).filter((id) => id !== t.id)].slice(0, 12);
     touchDay();
     save();
 
     main.innerHTML = `
       <div class="detail-head">
-        <button class="icon-btn" data-back aria-label="뒤로">${icon('back')}</button>
-        <span class="detail-crumb">${DECK_LABEL[deckOf(t)]}</span>
-        <button class="icon-btn fav-btn" id="fav" aria-pressed="${store.fav.includes(t.id)}" aria-label="저장">${icon('heart')}</button>
+        <button class="back" data-back aria-label="뒤로">‹</button>
+        <div class="detail-title"><h1>${esc(t.title)}</h1><span>${esc(t.en)}</span></div>
+        <span id="prog" class="gold"></span>
+        <button class="fav-btn" id="fav" aria-pressed="${store.fav.includes(t.id)}" aria-label="저장">${pipSvg('H')}</button>
       </div>
       <div class="pin">
-        <div class="player">
-          <div id="st" class="stage"></div>
-          <span id="count" class="scene-pill"></span>
-        </div>
-        <div class="now">
-          <p id="say" class="caption" aria-live="polite"></p>
-          <div class="player-ctl">
-            <button class="round" id="again" aria-label="처음부터">${icon('again')}</button>
-            <button class="round main" id="toggle" aria-label="일시정지">${icon('pause')}</button>
-            <button class="round" id="speed" aria-pressed="false" aria-label="느리게 보기">${icon('slow')}</button>
+        <div id="st" class="stage"></div>
+        <div class="cap"><p id="say" class="say" aria-live="polite"></p>
+          <input id="seek" type="range" min="1" value="1" aria-label="장면 이동">
+          <div class="cap-ctl">
+            <span id="count" class="count"></span>
+            <button class="ghost" id="speed" aria-pressed="false">${icon('slow')}느리게</button>
+            <button class="ghost" id="toggle">${icon('pause')}일시정지</button>
+            <button class="ghost" id="again" aria-label="다시 보기">${icon('replay')}다시</button>
           </div>
         </div>
       </div>
-      <div class="title-block">
-        <span class="row-kicker">${esc(t.cats.join(' · '))}</span>
-        <h1>${esc(t.title)}</h1>
-        <span class="en">${esc(t.en)}</span>
-        <div class="pills">
-          <span class="pill">${levelPips(t.level)}${levelText[t.level]}</span>
-          <span class="pill">${icon('clock')}${timeText(t.mins).replace('연습 ', '')}</span>
-          <span class="pill">${icon('book')}비법 ${t.steps.length}단계</span>
-          <span class="pill gold" id="prog">진도 ${progressOf(t)}%</span>
-        </div>
-      </div>
-      <div class="seg" role="tablist">
-        <button role="tab" data-tab="show">공연</button>
-        <button role="tab" data-tab="learn">비법</button>
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="show">공연 보기</button>
+        <button role="tab" data-tab="learn">비법 배우기</button>
         <button role="tab" data-tab="practice">연습</button>
       </div>
       <div id="pane" class="pane"></div>`;
 
     const stage = makeStage(main.querySelector('#st'));
+    if (t.id === 'twenty-one') stage.el.classList.add('table21');
     const sayEl = main.querySelector('#say');
     const countEl = main.querySelector('#count');
     const toggleEl = main.querySelector('#toggle');
     const pane = main.querySelector('#pane');
-    const progEl = main.querySelector('#prog');
+    const seek = main.querySelector('#seek');
     const player = new Player(stage, (f, i, n, playing) => {
       sayEl.textContent = f.say;
-      countEl.textContent = n > 1 ? `${i + 1} / ${n}` : '';
-      countEl.hidden = n < 2;
-      toggleEl.innerHTML = icon(playing ? 'pause' : 'play');
-      toggleEl.setAttribute('aria-label', playing ? '일시정지' : '재생');
-      toggleEl.disabled = n < 2;
+      countEl.textContent = n > 1 ? `장면 ${i + 1}/${n}` : '';
+      setPlayback(toggleEl, playing);
+      toggleEl.hidden = seek.hidden = n < 2;
+      seek.max = n;
+      seek.value = i + 1;
+      seek.style.setProperty('--played', (100 * i / Math.max(n - 1, 1)) + '%');
     });
-    const markSeen = () => {
-      if (step + 1 > (store.seen[t.id] || 0)) {
-        store.seen[t.id] = step + 1;
-        save();
-      }
-      progEl.textContent = `진도 ${progressOf(t)}%`;
-    };
     cleanup = () => { player.stop(); stage.destroy(); };
     const speedEl = main.querySelector('#speed');
     player.setSlow(!!store.slow);
@@ -333,91 +442,94 @@
       speedEl.setAttribute('aria-pressed', store.slow);
     });
 
-    const similar = () => daily(TRICKS.filter((x) => x.id !== t.id && deckOf(x) === deckOf(t) && x.cats.some((c) => t.cats.includes(c))), 8, t.title.length);
-
+    const similar = daily(TRICKS.filter((x) => x.id !== t.id && deckOf(x) === deckOf(t)
+      && x.cats.some((c) => t.cats.includes(c))), 8, t.title.length);
     const paneShow = () => `
       <p class="lead-text">${esc(t.effect)}</p>
-      <div class="card-box facts">
+      <dl class="facts">
+        <div><dt>난도</dt><dd>${levelPips(t.level)} ${levelText[t.level]}</dd></div>
+        <div><dt>연습 시간</dt><dd>${timeText(t.mins).replace('연습 ', '')}</dd></div>
         <div><dt>준비물</dt><dd>${esc(t.need)}</dd></div>
         ${t.origin ? `<div><dt>유래</dt><dd>${esc(t.origin)}</dd></div>` : ''}
-      </div>
-      <div class="action-row">
-        ${t.proto3d ? `<button class="btn" data-go="p3d-${t.proto3d}">${icon('cube')}3D로 보기</button>` : ''}
-        ${t.lab ? `<button class="btn" data-go="${t.lab}">${icon('spark')}앱과 해 보기</button>` : ''}
-      </div>
-      <button class="btn gold-btn wide" data-tab="learn">${icon('book')}비법 열기</button>
-      <p class="hint">공연을 먼저 관객의 눈으로 본 뒤 비법을 여는 것이 좋습니다.</p>
-      ${shelf('비슷한 마술', '', similar())}`;
+      </dl>
+      ${t.lab ? `<button class="btn wide" data-go="${t.lab}">앱과 직접 해 보기</button>` : ''}
+      ${t.proto3d ? `<button class="btn wide" data-go="p3d-${t.proto3d}">3D로 보기</button>` : ''}
+      <button class="btn gold-btn wide" data-tab="learn">${step ? `${step + 1}단계부터 이어 배우기` : '비법 보기'}</button>
+      ${collection('비슷한 마술', similar, '', true)}`;
 
     const paneLearn = () => {
       const s = t.steps[step];
-      const n = t.steps.length;
       return `
-      <div class="step-progress">
-        <div class="step-bar">${t.steps.map((_, i) => `<button data-step="${i}" class="${i < step ? 'done' : i === step ? 'now' : ''}" aria-label="${i + 1}단계" aria-current="${i === step}"></button>`).join('')}</div>
-        <span>${step + 1} / ${n}단계</span>
-      </div>
+      <div class="step-count"><progress max="${t.steps.length}" value="${step + 1}" aria-label="현재 단계"></progress>${step + 1} / ${t.steps.length}단계</div>
+      <nav class="dots" aria-label="단계">${t.steps.map((_, i) => `<button data-step="${i}" aria-current="${i === step}">${i + 1}</button>`).join('')}</nav>
       <article class="step-card">
-        <span class="step-no">STEP ${step + 1}</span>
         <h2 class="step-title">${esc(s.t)}</h2>
         <p class="body-text">${esc(s.text)}</p>
         ${s.list ? `<ul class="code-table">${s.list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-        ${s.tip ? `<p class="tip"><b>${icon('spark')}요령</b>${esc(s.tip)}</p>` : ''}
+        ${s.tip ? `<p class="tip"><b>요령</b>${esc(s.tip)}</p>` : ''}
       </article>
       <div class="step-nav">
-        <button class="btn" data-step="${step - 1}" ${step === 0 ? 'disabled' : ''}>${icon('back')}이전</button>
-        ${step < n - 1
-          ? `<button class="btn gold-btn" data-step="${step + 1}">다음 단계${icon('chev')}</button>`
-          : `<button class="btn gold-btn" data-tab="practice">연습 시작${icon('chev')}</button>`}
+        <button class="btn" data-step="${step - 1}" ${step === 0 ? 'disabled' : ''}>이전 단계</button>
+        ${step < t.steps.length - 1
+          ? `<button class="btn gold-btn" data-step="${step + 1}">다음 단계</button>`
+          : '<button class="btn gold-btn" data-tab="practice">연습 시작</button>'}
       </div>
-      <div class="legend">${LEAD_PROP[deckOf(t)]
-        ? `<span class="mini lead pm pm-note" aria-hidden="true"><span class="note-in" style="outline:2px dashed var(--gold);outline-offset:2px">?</span></span><span>금색 점선은 관객이 모르는 것입니다. 마술사만 압니다.</span>`
+      <div class="legend">${['coin', 'mind', 'object'].includes(deckOf(t))
+        ? `<span class="mini lead pm pm-note" aria-hidden="true"><span class="note-in" style="outline:2px dashed var(--brass);outline-offset:2px">?</span></span><span>금색 점선으로 표시한 것은 관객에게 보이지 않거나 관객이 모르는 것입니다. 마술사만 압니다.</span>`
         : `${miniCard('AS', 'xr')}<span>금색 점선 카드는 관객에게 뒷면으로 보입니다. 앞면은 마술사만 압니다.</span>`}</div>
-      ${t.proto3d ? `<button class="btn wide" data-go="p3d-${t.proto3d}">${icon('cube')}손 안의 움직임을 3D로 보기</button>` : ''}
-      <section class="why"><h3>${icon('spark')}왜 되는 걸까요</h3><p>${esc(t.principle)}</p></section>
-      <section class="why"><h3>${icon('flame')}자주 하는 실수</h3><ul>${t.mistakes.map((m) => `<li>${esc(m)}</li>`).join('')}</ul></section>
-      <section class="why quote"><h3>이렇게 말해 보세요</h3><p class="patter">${esc(t.patter)}</p></section>`;
+      ${t.proto3d ? `<button class="btn wide" data-go="p3d-${t.proto3d}">3D로 보기</button>` : ''}
+      <section class="why"><h3>왜 되는 걸까요</h3><p>${esc(t.principle)}</p></section>
+      <section class="why"><h3>자주 하는 실수</h3><ul>${t.mistakes.map((m) => `<li>${esc(m)}</li>`).join('')}</ul></section>
+      <section class="why"><h3>이렇게 말해 보세요</h3><p class="patter">${esc(t.patter)}</p></section>`;
     };
 
     const panePractice = () => {
       const p = pracOf(t.id);
       return `
-      <div class="ring-row">${ring(progressOf(t), '진도')}<div><h2 class="step-title">연습 체크</h2><p class="hint left">비법을 끝까지 보면 60%, 체크 하나마다 나머지가 채워집니다.</p></div></div>
-      <ul class="checks">${PRACTICE.map((x, i) => `<li><label><input type="checkbox" id="pr-${i}" data-pr="${i}" ${p[i] ? 'checked' : ''}><span class="box">${icon('check')}</span><span>${x}</span></label></li>`).join('')}</ul>
-      <section class="why"><h3>${icon('book')}연습 순서</h3>
+      <div class="practice-head">${ring(progressOf(t), '진도')}
+        <div><h2 class="step-title">연습 체크</h2><p>비법을 끝까지 보면 진도 60%를 채워요. 나머지 40%는 아래 항목을 체크하며 채워 보세요.</p></div>
+      </div>
+      <ul class="checks">${PRACTICE.map((x, i) => `<li><label><input type="checkbox" id="pr-${i}" data-pr="${i}" ${p[i] ? 'checked' : ''}><span>${x}</span></label></li>`).join('')}</ul>
+      <section class="why"><h3>연습 순서</h3>
         <ol>
-          <li>도구 없이 단계를 소리 내어 말합니다.</li>
-          <li>도구를 들고 천천히 합니다. 막히는 단계만 다시 봅니다.</li>
+          <li>준비물 없이 단계를 소리 내어 말합니다.</li>
+          <li>준비물을 갖추고 천천히 해 봅니다. 막히는 단계만 다시 봅니다.</li>
           <li>휴대폰으로 찍어 관객 쪽에서 보이는 모습을 확인합니다.</li>
           <li>멘트를 붙여 처음부터 끝까지 합니다.</li>
         </ol>
       </section>
-      <section class="why quote"><h3>이렇게 말해 보세요</h3><p class="patter">${esc(t.patter)}</p></section>`;
+      <section class="why"><h3>이렇게 말해 보세요</h3><p class="patter">${esc(t.patter)}</p></section>`;
     };
 
     function paint() {
-      main.querySelectorAll('.seg [data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
+      main.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
       if (tab === 'show') {
         pane.innerHTML = paneShow();
         player.load(t.show, { autoplay: true });
       } else if (tab === 'learn') {
+        store.lessons = [{ id: t.id, step }, ...store.lessons.filter(({id}) => id !== t.id)];
+        store.seen[t.id] = Math.max(seenOf(t), step + 1);
+        touchDay();
+        save();
         pane.innerHTML = paneLearn();
         player.load(t.steps[step].frames, { autoplay: true });
-        markSeen();
       } else {
         pane.innerHTML = panePractice();
         player.load(t.show, { autoplay: false });
         player.show(t.show.length - 1);
       }
+      main.querySelector('#prog').textContent = '진도 ' + progressOf(t) + '%';
     }
 
+    seek.oninput = () => {
+      const frame = Number(seek.value) - 1;
+      player.stop();
+      player.show(frame);
+    };
     main.querySelector('#toggle').addEventListener('click', () => player.toggle());
     main.querySelector('#again').addEventListener('click', () => player.restart());
     main.querySelector('#fav').addEventListener('click', (e) => {
-      const on = !store.fav.includes(t.id);
-      store.fav = on ? [...store.fav, t.id] : store.fav.filter((x) => x !== t.id);
-      save();
-      e.currentTarget.setAttribute('aria-pressed', on);
+      e.currentTarget.setAttribute('aria-pressed', toggleFavorite(t.id));
     });
     main.onclick = (e) => {
       const tabBtn = e.target.closest('[data-tab]');
@@ -439,33 +551,35 @@
       store.prac[t.id] = p;
       touchDay();
       save();
-      progEl.textContent = `진도 ${progressOf(t)}%`;
-      const r = pane.querySelector('.ring');
-      if (r) r.outerHTML = ring(progressOf(t), '진도');
+      pane.querySelector('.ring').outerHTML = ring(progressOf(t), '진도');
+      main.querySelector('#prog').textContent = '진도 ' + progressOf(t) + '%';
     });
     paint();
   }
 
   // ── 체험 목록 ─────────────────────────
   function viewLab() {
-    const labRow = (go, art, deck, title, hook, meta) => `<li><button class="row" data-go="${go}">
-      <span class="row-art deck-${deck}">${art}</span>
-      <span class="row-main"><span class="row-kicker">앱이 마술사</span><span class="row-title">${title}</span><span class="row-hook">${hook}</span><span class="row-meta">${meta.map((m) => `<span>${m}</span>`).join('<span class="dot"></span>')}</span></span>
-      ${icon('chev', 'row-chev')}
-    </button></li>`;
+    const games = [
+      ['twenty-one', '마음속으로 한 장을 고르세요. 세 번만 물어보고 찾아낼게요.', 1],
+      ['hw-think-month', '한 달을 떠올리고 화투 네 묶음에 그 달이 있는지 알려 주세요.', 1],
+      ['kruskal', '비밀 숫자만큼 카드를 건너뛰어 보세요. 어디에 멈출지 맞혀 볼게요.', 3],
+    ];
     main.innerHTML = `
-      <header class="page-head"><span class="eyebrow">${icon('spark')}체험</span><h1>앱이 마술사가 됩니다</h1><p>도구 없이 지금 바로 마술을 당해 보세요. 원리는 각 마술의 비법에 있습니다.</p></header>
-      <ul class="rows">
-        ${labRow('lab21', miniCard('9H', 'lead'), 'trump', '21장의 예언', '마음속으로 한 장을 고르면, 세 번 묻고 맞힙니다.', ['1분', '항상 성공'])}
-        ${labRow('labkruskal', miniCard('5D', 'lead'), 'trump', '길이 합쳐지는 카운트', '비밀 숫자로 카드를 건너뛰면 도착한 카드를 맞힙니다.', ['3분', '직접 세어 보기'])}
-        ${labRow('labmonth', miniCard('H7Y', 'lead'), 'hwatu', '생각한 달 맞히기', '화투 묶음 네 개에 있는지만 답하면 달을 맞힙니다.', ['1분', '화투', '항상 성공'])}
-      </ul>`;
+      <header class="top"><h1>직접 체험</h1><p>준비물 없이 화면에서 마술을 즐기고, 끝나면 비법도 살펴보세요.</p></header>
+      <ul class="grid">${games.map(([id, intro, minutes]) => {
+        const t = byId.get(id);
+        return `<li class="tile"><button class="open" data-go="${t.lab}">
+          <span class="cover">${photo(t)}<span class="tag">${minutes}분</span></span>
+          <span class="summary"><strong>${esc(t.title)}</strong><span>${intro}</span></span>
+          <span class="enter">${icon('lab')}체험 시작${icon('next')}</span>
+        </button></li>`;
+      }).join('')}</ul>`;
   }
 
   // ── 체험: 21장 ────────────────────────
   function viewLab21() {
     main.innerHTML = `
-      <div class="detail-head"><button class="icon-btn" data-back aria-label="뒤로">${icon('back')}</button><div class="detail-title"><h1>21장의 예언</h1><span>체험</span></div></div>
+      <div class="detail-head"><button class="back" data-back aria-label="뒤로">‹</button><div class="detail-title"><h1>21장의 예언</h1><span>체험</span></div></div>
       <div id="st" class="stage"></div>
       <p id="say" class="say lab-say" aria-live="polite"></p>
       <div id="ctl" class="lab-ctl"></div>`;
@@ -474,10 +588,19 @@
     const ctl = main.querySelector('#ctl');
     cleanup = () => stage.destroy();
     let deck, round;
-    const X = [20, 50, 80];
+    const X = [18, 50, 82];
+    const columns = ['왼쪽 줄', '가운데 줄', '오른쪽 줄'];
+    const zones = document.createElement('div');
+    zones.className = 'zones';
+    stage.el.append(zones);
 
     function layout() {
-      const cards = L.columns21(deck).flatMap((col, x) => col.map((id, y) => ({ id, x: X[x], y: 11 + y * 13, up: 1, s: 0.82 })));
+      const cols = L.columns21(deck);
+      zones.hidden = false;
+      zones.innerHTML = cols.map((col, i) =>
+        `<button data-col="${i}" aria-label="${columns[i]}, ${col.map(cardName).join(', ')}"></button>`
+      ).join('');
+      const cards = cols.flatMap((col, x) => col.map((id, y) => ({ id, x: X[x], y: 16 + y * 11.3, up: 1, s: 1.32, strip: y < 6 })));
       stage.render({ cards, labels: [] });
     }
     function ask() {
@@ -485,9 +608,10 @@
       say.textContent = round === 0
         ? '이 중 한 장을 마음속으로 고르세요. 그 카드가 어느 줄에 있나요?'
         : `이번에는 어느 줄에 있나요? (${round + 1}/3번째 질문)`;
-      ctl.innerHTML = ['왼쪽 줄', '가운데 줄', '오른쪽 줄'].map((n, i) => `<button class="btn" data-col="${i}">${n}</button>`).join('');
+      ctl.innerHTML = columns.map((n, i) => `<button class="btn" data-col="${i}">${n}</button>`).join('');
     }
     function reveal() {
+      zones.hidden = true;
       const cards = deck.map((id, i) => ({ id, x: 50 + i * 0.12, y: 50 - i * 0.2 }));
       stage.render({ cards, labels: [] });
       say.textContent = '카드를 모았습니다. 이제 당신의 카드를 찾습니다.';
@@ -502,7 +626,7 @@
           labels: [],
         });
         say.textContent = `당신이 고른 카드는 ${cardName(pick)}입니다.`;
-        ctl.innerHTML = '<button class="btn gold-btn" data-restart>한 번 더</button><button class="btn" data-go="t-twenty-one">비법 보기</button>';
+        ctl.innerHTML = '<button class="btn gold-btn" data-restart>한 번 더</button><button class="btn" data-go="learn-twenty-one">비법 보기</button>';
       }, 1300);
     }
     function start() {
@@ -510,7 +634,7 @@
       round = 0;
       ask();
     }
-    ctl.addEventListener('click', (e) => {
+    function choose(e) {
       if (e.target.closest('[data-restart]')) return start();
       const b = e.target.closest('[data-col]');
       if (!b) return;
@@ -518,14 +642,16 @@
       round += 1;
       if (round < 3) ask();
       else reveal();
-    });
+    }
+    zones.addEventListener('click', choose);
+    ctl.addEventListener('click', choose);
     start();
   }
 
   // ── 체험: 쿠르스칼 ────────────────────
   function viewLabKruskal() {
     main.innerHTML = `
-      <div class="detail-head"><button class="icon-btn" data-back aria-label="뒤로">${icon('back')}</button><div class="detail-title"><h1>길이 합쳐지는 카운트</h1><span>체험</span></div></div>
+      <div class="detail-head"><button class="back" data-back aria-label="뒤로">‹</button><div class="detail-title"><h1>길이 합쳐지는 카운트</h1><span>체험</span></div></div>
       <p id="say" class="say lab-say" aria-live="polite"></p>
       <ol class="rule">
         <li>1부터 10 중에서 숫자를 하나 정합니다. 그 번째 카드가 출발점입니다.</li>
@@ -556,7 +682,7 @@
       draw([], end);
       say.textContent = `당신이 멈춘 카드는 ${cardName(deck[end])}입니다. 출발 숫자를 누르면 지나온 길을 보여 드립니다.`;
       ctl.innerHTML = `<div class="nums" role="group" aria-label="출발 숫자">${Array.from({ length: 10 }, (_, i) => `<button class="num" data-from="${i + 1}">${i + 1}</button>`).join('')}</div>
-        <button class="btn gold-btn" data-new>한 번 더</button><button class="btn" data-go="t-kruskal">비법 보기</button>`;
+        <button class="btn gold-btn" data-new>한 번 더</button><button class="btn" data-go="learn-kruskal">비법 보기</button>`;
     }
     ctl.addEventListener('click', (e) => {
       if (e.target.closest('[data-show]')) shown();
@@ -573,7 +699,7 @@
   // ── 체험: 생각한 달 맞히기 ─────────────
   function viewLabMonth() {
     main.innerHTML = `
-      <div class="detail-head"><button class="icon-btn" data-back aria-label="뒤로">${icon('back')}</button><div class="detail-title"><h1>생각한 달 맞히기</h1><span>체험 · 화투</span></div></div>
+      <div class="detail-head"><button class="back" data-back aria-label="뒤로">‹</button><div class="detail-title"><h1>생각한 달 맞히기</h1><span>체험 · 화투</span></div></div>
       <p id="say" class="say lab-say" aria-live="polite"></p>
       <div id="cards" class="month-ask"></div>
       <div id="ctl" class="lab-ctl"></div>`;
@@ -603,7 +729,7 @@
         say.textContent = `당신이 생각한 달은 ${m}월, ${cardName(`H${m}P`).split(' ')[1]}입니다.`;
         cards.innerHTML = L.HWATU_KINDS[m].split('').map((k) => miniCard(`H${m}${k}`, 'lead')).join('');
       }
-      ctl.innerHTML = '<button class="btn gold-btn" data-restart>한 번 더</button><button class="btn" data-go="t-hw-think-month">비법 보기</button>';
+      ctl.innerHTML = '<button class="btn gold-btn" data-restart>한 번 더</button><button class="btn" data-go="learn-hw-think-month">비법 보기</button>';
     }
     ctl.addEventListener('click', (e) => {
       if (e.target.closest('[data-restart]')) return start();
@@ -626,20 +752,19 @@
       return viewHome();
     }
     main.innerHTML = `
-      <div class="detail-head"><button class="icon-btn" data-back aria-label="뒤로">${icon('back')}</button><div class="detail-title"><h1>${esc(t.title)}</h1><span>3D · ${esc(t.en)}</span></div></div>
+      <div class="detail-head"><button class="back" data-back aria-label="뒤로">‹</button><div class="detail-title"><h1>${esc(t.title)}</h1><span>3D · ${esc(t.en)}</span></div></div>
       <div class="gl-wrap">
         <div id="gl" class="gl"></div>
         <p id="gl-msg" class="gl-msg">3D 화면을 준비하고 있습니다</p>
       </div>
-      <div class="now">
-        <p id="say" class="caption" aria-live="polite"></p>
-        <div class="player-ctl">
-          <button class="round" id="again" aria-label="처음부터">${icon('again')}</button>
-          <button class="round main" id="toggle" aria-label="일시정지">${icon('pause')}</button>
-          <button class="round" id="speed" aria-pressed="${!!store.slow}" aria-label="느리게 보기">${icon('slow')}</button>
-        </div>
+      <p id="say" class="say lab-say" aria-live="polite"></p>
+      <div class="cap-ctl">
+        <span class="count"></span>
+        <button class="ghost" id="speed" aria-pressed="${!!store.slow}">${icon('slow')}느리게</button>
+        <button class="ghost" id="toggle">${icon('pause')}일시정지</button>
+        <button class="ghost" id="again" aria-label="다시 보기">${icon('replay')}다시</button>
       </div>
-      <div id="views" class="seg" role="group" aria-label="보는 각도"></div>
+      <div id="views" class="decks" role="group" aria-label="보는 각도"></div>
       <p class="hint">화면을 손가락으로 끌면 원하는 각도로 돌려 볼 수 있습니다. 손 모양은 넣지 않았습니다.</p>`;
     const say = main.querySelector('#say');
     const msg = main.querySelector('#gl-msg');
@@ -653,13 +778,14 @@
     };
     const markView = (name) => viewsEl.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === name));
 
-    import(new URL('js/proto3d.js', document.baseURI).href)
+    import(globalThis.CARD_3D_URL || new URL('js/proto3d.js', document.baseURI).href)
       .then((mod) => {
+        if (!alive) return null;
         viewsEl.innerHTML = mod.viewsOf(key).map(([name, label]) => `<button data-view="${name}" aria-pressed="false">${label}</button>`).join('');
         return mod.mount(main.querySelector('#gl'), key, { onSay: (text) => { say.textContent = text; }, onView: markView, slow: !!store.slow });
       })
       .then((s) => {
-        if (!alive) return s.destroy();
+        if (!alive) return s?.destroy();
         scene = s;
         main.querySelector('#gl').scene = s;
         msg.hidden = true;
@@ -675,16 +801,12 @@
       if (scene) scene.setSlow(store.slow);
     });
     toggle.addEventListener('click', () => {
-      if (!scene) return;
-      const on = scene.toggle();
-      toggle.innerHTML = icon(on ? 'pause' : 'play');
-      toggle.setAttribute('aria-label', on ? '일시정지' : '재생');
+      if (scene) setPlayback(toggle, scene.toggle());
     });
     main.querySelector('#again').addEventListener('click', () => {
       if (!scene) return;
       scene.restart();
-      toggle.innerHTML = icon('pause');
-      toggle.setAttribute('aria-label', '일시정지');
+      setPlayback(toggle, true);
     });
     viewsEl.addEventListener('click', (e) => {
       const b = e.target.closest('[data-view]');
@@ -703,25 +825,24 @@
 
   function viewMe() {
     const favs = TRICKS.filter((t) => store.fav.includes(t.id));
-    const going = recent().filter((t) => progressOf(t) > 0 && progressOf(t) < 100 && !store.fav.includes(t.id));
-    const done = TRICKS.filter((t) => progressOf(t) === 100);
     const begun = TRICKS.filter((t) => progressOf(t) > 0);
-    const avg = begun.length ? Math.round(begun.reduce((s, t) => s + progressOf(t), 0) / begun.length) : 0;
+    const done = begun.filter((t) => progressOf(t) === 100);
+    const going = [...new Set([...recent(), ...begun])].filter((t) => progressOf(t) > 0 && progressOf(t) < 100);
+    const avg = begun.length ? Math.round(begun.reduce((sum, t) => sum + progressOf(t), 0) / begun.length) : 0;
+    const latest = lastLesson();
     const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone || globalThis.CARD_PREVIEW || globalThis.Capacitor;
-    const block = (title, list, emptyText) => `<section class="me-block"><h2>${title}<i>${list.length}</i></h2>${list.length ? `<ul class="rows">${list.map(trickRow).join('')}</ul>` : `<p class="empty">${emptyText}</p>`}</section>`;
     main.innerHTML = `
-      <header class="page-head"><span class="eyebrow">${icon('star')}내 연습</span><h1>나의 마술 기록</h1></header>
-      <section class="me-hero">
-        <div class="me-ring">${ring(avg, '시작한 마술의 평균 진도')}<span>시작한 ${begun.length}가지<br>평균 진도</span></div>
-        <div class="stats col">
-          <div><b>${streak()}</b><span>${icon('flame')}연속 일수</span></div>
-          <div><b>${TRICKS.filter((t) => seenOf(t) >= t.steps.length).length}</b><span>${icon('book')}비법 익힘</span></div>
-          <div><b>${mastered()}</b><span>${icon('star')}공연 완료</span></div>
-        </div>
+      <header class="top"><h1>내 연습</h1></header>
+      <section class="stats" aria-label="학습 기록">
+        <div class="average">${ring(avg, '평균 진도')}<span>시작한 마술 ${begun.length}가지<br>평균 진도</span></div>
+        <div><b>${streak()}일</b><span>연속 학습</span></div>
+        <div><b>${TRICKS.filter((t) => seenOf(t) >= t.steps.length).length}</b><span>비법 익힘</span></div>
+        <div><b>${mastered()}</b><span>공연 완료</span></div>
       </section>
-      ${block('연습 중', going, '마술을 열어 비법을 보면 여기에 모입니다.')}
-      ${block('저장한 마술', favs, '마술 화면 위쪽의 하트를 누르면 여기에 모입니다.')}
-      ${done.length ? block('끝까지 익힌 마술', done, '') : ''}
+      ${latest ? resumeLink(latest) : ''}
+      ${collection('연습 중', going, '비법을 보거나 연습 항목에 체크한 마술이 여기에 모입니다.')}
+      ${collection('저장한 마술', favs, '다시 보고 싶은 마술에 하트를 눌러 보세요.')}
+      ${collection('끝까지 익힌 마술', done)}
       ${standalone ? '' : `<section class="why install">
         <h3>휴대폰에 앱으로 설치하기</h3>
         <button class="btn gold-btn wide" id="install" ${installPrompt ? '' : 'hidden'}>이 기기에 설치</button>
@@ -729,7 +850,7 @@
         <p><b>안드로이드</b> Chrome으로 열고 메뉴(⋮)에서 "앱 설치" 또는 "홈 화면에 추가"를 선택합니다.</p>
         <p>설치한 뒤에는 인터넷 없이도 열립니다.</p>
       </section>`}
-      <section class="why"><h3>이 기기에만 저장됩니다</h3><p>저장한 마술과 연습 기록은 이 휴대폰 안에만 있습니다. 앱을 지우거나 브라우저 데이터를 지우면 함께 사라집니다.</p></section>`;
+      <section class="why"><h3>이 기기에만 저장됩니다</h3><p>저장한 마술과 학습 단계, 연습 기록은 이 기기 안에만 있습니다. 앱을 지우거나 브라우저 데이터를 지우면 함께 사라집니다.</p></section>`;
     const inst = main.querySelector('#install');
     if (inst) inst.addEventListener('click', async () => {
       if (!installPrompt) return;
@@ -742,20 +863,27 @@
 
   // ── 이동 ──────────────────────────────
   const scrollMemo = {};
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   function render() {
     cleanup();
     cleanup = () => {};
     main.onclick = null;
     const r = route;
-    if (r === 'lab') viewLab();
+    const trick = /^(t|learn)-(.+)$/.exec(r);
+    const selected = trick && byId.get(trick[2]);
+    main.className = '';
+    if (r === 'picks') viewPicks();
+    else if (r === 'lab') viewLab();
     else if (r === 'lab21') viewLab21();
     else if (r === 'labkruskal') viewLabKruskal();
     else if (r === 'labmonth') viewLabMonth();
     else if (r.startsWith('p3d-')) viewProto3D(r.slice(4));
     else if (r === 'me') viewMe();
-    else if (r.startsWith('t-') && TRICKS.find((t) => t.id === r.slice(2))) viewTrick(TRICKS.find((t) => t.id === r.slice(2)));
+    else if (selected) viewTrick(selected, trick[1] === 'learn' ? 'learn' : 'show');
     else { route = 'home'; viewHome(); }
-    const tab = route === 'me' ? 'me' : route.startsWith('lab') ? 'lab' : 'home';
+    main.className = selected ? 'detail' : route;
+    document.title = selected ? selected.title + ' · 마술 모음' : '마술 모음';
+    const tab = ['me','picks'].includes(route) ? route : route.startsWith('lab') ? 'lab' : 'home';
     nav.querySelectorAll('[data-go]').forEach((b) => {
       if (b.dataset.go === tab) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
@@ -763,7 +891,7 @@
   }
 
   function go(next) {
-    if (next === route) return;
+    if (next === route) return window.scrollTo(0, 0);
     scrollMemo[route] = window.scrollY;
     route = next;
     try { history.pushState({ route }, '', '#' + route); } catch (e) { /* 주소를 못 바꾸는 환경에서도 화면은 이동한다 */ }
@@ -772,6 +900,23 @@
   }
 
   app.addEventListener('click', (e) => {
+    const expand = e.target.closest('[data-expand]');
+    if (expand) {
+      const short = expand.closest('.collection').querySelector('.grid').classList.toggle('short');
+      expand.textContent = short ? '모두 보기' : '접기';
+      expand.setAttribute('aria-expanded', !short);
+      return;
+    }
+    const saveButton = e.target.closest('[data-save]');
+    if (saveButton) {
+      const id = saveButton.dataset.save;
+      const on = toggleFavorite(id);
+      if (route === 'me') viewMe();
+      else main.querySelectorAll('[data-save]').forEach((btn) => {
+        if (btn.dataset.save === id) btn.setAttribute('aria-pressed', on);
+      });
+      return;
+    }
     const g = e.target.closest('[data-go]');
     if (g) return go(g.dataset.go);
     if (e.target.closest('[data-back]')) {
@@ -790,7 +935,7 @@
   route = (location.hash || '#home').slice(1) || 'home';
   render();
 
-  if (!globalThis.Capacitor && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  if (!globalThis.CARD_PREVIEW && !globalThis.Capacitor && 'serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost','127.0.0.1'].includes(location.hostname))) {
     try {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     } catch (e) { /* 서비스 워커가 막힌 환경에서는 온라인으로만 동작한다 */ }
