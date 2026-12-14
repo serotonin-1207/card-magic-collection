@@ -826,7 +826,7 @@ progress::-webkit-progress-value { background:var(--brass); }
   mix-blend-mode:screen;
 }
 .in-3d .pc.hw:is(.hl,.xr)::after { inset:-2px 6%; }
-.in-3d .pc.gone::after { display:none; }
+.in-3d .pc.gone::after, .in-3d .pc.stage-replaced::after { display:none; }
 .theatre-bar,.dimension,.orbit-link,.zoom-controls { display:flex; align-items:center; }
 .theatre-bar { gap:9px; color:var(--mute); font-size:12px; }
 .dimension,.zoom-controls { background:#081b16; border:1px solid #ba95554d; border-radius:24px; padding:3px; }

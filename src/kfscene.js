@@ -35,7 +35,9 @@ function countingHands(kf,id){
     const out={};
     for(const [name,o] of Object.entries(st)){
       if(o.k==='pencil') continue;
-      out[name]=o.txt==='왼손'||o.txt==='오른손' ? {...o,z:.69} : o;
+      if(o.txt==='왼손'||o.txt==='오른손')out[name]={...o,z:.69};
+      else if(id!=='finger-multiply' && o.z<-.32)out[name]={...o,z:-.76};
+      else out[name]=o;
     }
     if(id==='finger-multiply'){
       out.left={k:'hand',side:'L',x:-.41,z:-.04,y:.14,r:90,palm:'down',s:1.22};
@@ -51,6 +53,13 @@ function countingHands(kf,id){
 
 export function kfScene(kf,id) {
   if(['nine-fingers','binary-fingers','finger-multiply'].includes(id)) kf=countingHands(kf,id);
+  if(id==='paddle-move'||id==='chevreul-pendulum'){
+    // 해설 카메라를 돌려도 집는 손이 소품의 끝에 닿도록 기준점을 맞춘다.
+    const grip=st=>id==='paddle-move'
+      ? {...st,H:{...st.H,x:.268,y:.239,z:.076}}
+      : {...st,R:{...st.R,r:180,closed:true}};
+    kf={...kf,start:grip(kf.start),steps:kf.steps.map(s=>({...s,state:grip(s.state)}))};
+  }
   const { start, steps } = kf;
   const names = Object.keys(start);
   const cardNames = names.filter((n) => isCard(start[n]));

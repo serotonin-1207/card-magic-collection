@@ -303,6 +303,7 @@ export function buildProp(spec, keep, texture) {
       add(new Mesh(keep(new TorusGeometry(spec.r || 0.11, 0.012, 10, 48)), mat({ color: spec.color || '#e8892b', roughness: 0.7 })));
       break;
     case 'note': {
+      if(spec.trick==='glass-rainbow' && spec.txt==='흰 종이')spec={...spec,txt:''};
       const w = spec.w || 0.46, h = spec.h || 0.28;
       const paper = mat({ color: '#efe6cf' });
       if(['newton-disk','benham-disk'].includes(spec.trick) && h>.23 && w<.92){

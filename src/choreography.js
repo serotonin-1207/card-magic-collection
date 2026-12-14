@@ -258,7 +258,7 @@ export function visualFrame(t,f){
     const nine=t.id==='nine-fingers';
     const folded=!f.cards.some(c=>c.id===(nine?'ob6':'ob4'));
     const cards=f.cards.filter(c=>c.p!=='pencil').map(c=>{
-      if(c.txt==='왼손'||c.txt==='오른손')return {...c,y:80};
+      if(c.txt==='왼손'||c.txt==='오른손')return {...c,y:83};
       if(c.txt==='9 × 7 = 63')return {...c,y:87};
       if(c.y<40)return {...c,y:nine?18:20};
       return c;

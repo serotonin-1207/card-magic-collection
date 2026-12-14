@@ -168,9 +168,11 @@ export async function createPerformance(host, trick, signal, onFailure) {
     // 비법 테두리도 보정된 물체와 같은 좌표에 둔다.
     for (const node of host.querySelectorAll('.pc')) {
       const b=poses.find(o=>o.id===node.dataset.id);
-      if (!b) continue;
-      node.style.setProperty('--dx',(50+b.x*100/WIDTH-b.item.x)+'%');
-      node.style.setProperty('--dy',(50+b.y*aspect*100/WIDTH-b.item.y)+'%');
+      const original=frame.cards.find(c=>c.id===node.dataset.id);
+      node.classList.toggle('stage-replaced',!b && !!original);
+      if (!b || !original) continue;
+      node.style.setProperty('--dx',(50+b.x*100/WIDTH-original.x)+'%');
+      node.style.setProperty('--dy',(50+b.y*aspect*100/WIDTH-original.y)+'%');
     }
     const moving=poses.map((to,i)=>{
       const obj=make(to.item);
